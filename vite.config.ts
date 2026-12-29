@@ -1,8 +1,8 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 
-export default defineConfig(({ command }) => ({
-  base: process.env.VITE_BASE_PATH ?? (command === 'build' ? '/cakraloka/' : '/'),
+export default defineConfig({
+  base: process.env.VITE_BASE_PATH ?? '/cakraloka/',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -11,6 +11,7 @@ export default defineConfig(({ command }) => ({
   build: {
     target: 'es2022',
     sourcemap: false,
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -22,4 +23,4 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-}));
+});

@@ -1,10 +1,16 @@
+export * from './hud';
+
 import type { EngineCapabilities } from '@/engine';
 import { ORBIT_ISLANDS, WORLD_COSMOLOGY } from '@/world';
 
+/**
+ * Fallback view shown only when WebGL is unavailable on the user's device.
+ */
 export function renderFoundationShell(
   mount: HTMLElement,
   capabilities: EngineCapabilities,
 ): void {
+  mount.className = 'fallback-root';
   const card = document.createElement('section');
   card.className = 'foundation-card';
 
@@ -13,13 +19,11 @@ export function renderFoundationShell(
 
   const badge = document.createElement('span');
   badge.className = 'foundation-badge';
-  badge.textContent = 'Fase Awal Terkunci • Menuju Fase 1';
+  badge.textContent = 'Mode Ringan (WebGL Tidak Tersedia)';
 
   const status = document.createElement('span');
   status.className = 'foundation-status';
-  status.textContent = `Three.js r${capabilities.threeRevision} • WebGL2 ${
-    capabilities.webgl2Supported ? 'Aktif' : 'Fallback'
-  } • Preset ${capabilities.recommendedQuality}`;
+  status.textContent = `Three.js r${capabilities.threeRevision}`;
 
   header.append(badge, status);
 
@@ -30,11 +34,11 @@ export function renderFoundationShell(
   const subtitle = document.createElement('p');
   subtitle.className = 'foundation-subtitle';
   subtitle.textContent =
-    'Dunia Utama di Pusat Orbit — Pulau Langit Melingkar (Orbit Cakra) berlatar Lautan Awan & Pegunungan 3D bergaya 2D anime, terhubung ke Dunia Cabang dan Retakan Portal.';
+    'Perangkat atau browser saat ini tidak mengaktifkan WebGL. Ringkasan Pulau Langit Orbit Cakra dan kosmologi 3 lapis tetap dapat dilihat di bawah ini.';
 
   const layersTitle = document.createElement('h2');
   layersTitle.className = 'section-label';
-  layersTitle.textContent = 'Kosmologi 3 Lapis Dunia (Mode Hybrid)';
+  layersTitle.textContent = 'Kosmologi 3 Lapis Dunia';
 
   const cosmologyList = document.createElement('ul');
   cosmologyList.className = 'cosmology-grid';
@@ -77,7 +81,7 @@ export function renderFoundationShell(
 
     const meta = document.createElement('span');
     meta.className = 'zone-access';
-    meta.textContent = `${island.directionLabel} • ${island.access} • ${island.targetPhase}`;
+    meta.textContent = `${island.directionLabel} • ${island.access}`;
 
     const desc = document.createElement('p');
     desc.className = 'zone-desc';
@@ -87,19 +91,6 @@ export function renderFoundationShell(
     islandList.append(item);
   }
 
-  const footer = document.createElement('footer');
-  footer.className = 'foundation-footer';
-
-  const note = document.createElement('span');
-  note.textContent = 'Tema Awal: Lautan Awan & Pegunungan (ala Ghibli) • Auto-deploy GitHub Pages';
-
-  const repoLink = document.createElement('a');
-  repoLink.href = 'https://github.com/trimoy/cakraloka';
-  repoLink.target = '_blank';
-  repoLink.rel = 'noopener noreferrer';
-  repoLink.textContent = 'trimoy/cakraloka ↗';
-
-  footer.append(note, repoLink);
   card.append(
     header,
     title,
@@ -108,7 +99,6 @@ export function renderFoundationShell(
     cosmologyList,
     islandsTitle,
     islandList,
-    footer,
   );
   mount.replaceChildren(card);
 }
