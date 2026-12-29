@@ -1,65 +1,78 @@
-# Master Blueprint: Cakraloka
+# Master Blueprint: Cakraloka (v2.0)
 
-*Dokumen Rancangan Induk — Konsep Dunia, Arsitektur Teknis, dan Peta Jalan Pengembangan*
+*Dokumen Rancangan Induk — Kosmologi 3 Lapis Dunia, Pulau Langit Orbit Cakra, Arsitektur Teknis, dan Peta Jalan Pengembangan*
 
-- **Status:** Fase 0 — Penguncian Konsep & Rencana Induk
+- **Status:** Fase Awal (Konsep Terkunci — Siap Masuk Fase 1)
 - **Repositori:** https://github.com/trimoy/cakraloka
 - **Target Live URL:** https://trimoy.github.io/cakraloka/
 - **Google Drive:** https://drive.google.com/drive/folders/1Ua7ar9xrduB5XNAH5PiqmfdkOe2qJF6Z
 
 ---
 
-## 1. Visi & Identitas
+## 1. Visi, Identitas & Kosmologi 3 Lapis Dunia
 
-**Cakraloka** (*Cakra* = roda waktu, pusat orbit, perputaran dimensi · *Loka* = dunia, tempat bernaung) adalah ruang personal digital all-in-one yang memadukan estetika **dunia 3D bergaya 2D anime (*cel-shading / NPR*)** dengan alat produktivitas, pembelajaran, refleksi, dan portofolio publik.
+**Cakraloka** (*Cakra* = pusat orbit, roda waktu, pusaran dimensi · *Loka* = dunia, tempat bernaung) adalah **Dunia Utama** pribadi dalam bentuk ruang **3D bergaya 2D anime (*cel-shading* hangat ala Ghibli / anime modern)** yang menyatukan ketenangan, produktivitas harian, portofolio publik, dan gerbang menuju dunia-dunia lainnya.
 
-- **Prinsip Pengalaman:** Indah dan hidup seperti game anime modern, namun dirancang sebagai rumah digital fungsional sehari-hari — cepat diakses dari HP maupun PC.
-- **Konsep "Campur Semua Hal":** Sebagai persimpangan dunia, Cakraloka menyatukan nuansa alam, arsitektur kayu modern–Nusantara–Timur, studio kerja/belajar, galeri karya, hingga gerbang kosmik lewat mekanisme **Cakra Dimensi**.
-- **Publik & Privat:** Pengunjung tanpa login dapat menjelajahi dunia 3D dan melihat etalase portofolio publik; pemilik yang masuk dengan Google Sign-In mendapatkan seluruh ruang pribadi tersinkron antar HP dan Laptop.
+Cakraloka dibangun dengan **arsitektur kosmologi 3 lapis dunia (mode Hybrid)**:
+
+1. **Lapis 1 — Cakraloka (Dunia Utama / Pusat Orbit):**
+   Pulau langit melingkar tempat tinggal digital utama. Menampung suaka tenang, **Ruang Belajar**, jurnal harian, pelacak kebiasaan & tugas, etalase **Portofolio Publik**, serta gerbang utama menuju dunia lain.
+2. **Lapis 2 — Dunia Cabang (*Branch Worlds*):**
+   Dunia-dunia tersendiri yang dicapai lewat **Portal** dari Cakraloka. Mendukung mode **Hybrid**: dapat berupa ruang 3D/halaman internal di dalam ekosistem Cakraloka maupun tautan ke web/proyek eksternal, dihubungkan oleh transisi portal sinematik dan **Peta Hierarki Cakra**.
+3. **Lapis 3 — Dunia Mini / Ruang Mikro (*Pocket Realms* via Retakan Portal):**
+   Di dalam sebuah **Dunia Cabang**, terdapat **Retakan Portal** (*Dimensional Rift*) yang membuka celah menuju dunia yang lebih kecil lagi — misalnya karya spesifik, eksperimen interaktif, ruang catatan mendalam, atau proyek mikro.
 
 ---
 
-## 2. Tata Ruang Dunia 3D (5 Zona + Cakra Dimensi)
+## 2. Tata Ruang Dunia Utama: Pulau Langit Melingkar (*Orbit Cakra*)
 
-| Zona | Peran Visual 3D | Fitur Fungsional | Akses |
+Daratan utama Cakraloka berbentuk **Pulau Langit Melingkar (Orbit Cakra)**: satu **Pulau Inti** di pusat yang terhubung melalui empat **Jembatan Cahaya** ke empat **Pulau Satelit** di sekelilingnya.
+
+| Pulau / Landmark | Peran Visual 3D | Fitur Nyata Terhubung | Akses |
 | :--- | :--- | :--- | :--- |
-| **Pelataran Cakra** *(Pusat)* | Halaman kompas batu hangat, pohon teduh, panorama 360°. | Navigasi zona, indikator waktu/bulan/dimensi, maskot UI. | Publik & Pemilik |
-| **1. Paviliun Ruang Belajar** | Studio belajar kayu-kaca menghadap cakrawala, meja fokus, rak buku. | Timer Pomodoro/Deep Work, catatan materi per topik, daftar bacaan, statistik belajar, mode audio fokus. | Privat *(Login)* |
-| **2. Sudut Santai, Jurnal & Cermin** | Area istirahat terbuka, meja teh, papan kebiasaan, cermin karakter. | Jurnal harian (Privat/Publik), pelacak kebiasaan & tugas (Habit/To-do), Cermin Kustomisasi karakter & tema. | Privat *(jurnal publik tampil di Galeri)* |
-| **3. Teras & Taman Alam** | Taman anime, kolam cermin pemantul langit, bangku, lentera, partikel. | Mode santai, kontrol langit/cuaca, mixer audio adaptif. | Publik & Pemilik |
-| **4. Galeri Karya** | Paviliun pameran dengan bingkai/podium karya interaktif. | Etalase portofolio proyek, profil diri, galeri visual, tulisan publik + editor pemilik. | **Publik** *(Edit: Pemilik)* |
-| **5. Gerbang Cakra** | Gerbang melingkar bercahaya lembut di tepi cakrawala. | Hub portal ke proyek/dunia cabang + pengubah 4 **Cakra Dimensi** (Pegunungan, Samudra, Kota Malam, Kosmik). | Publik *(Kelola: Pemilik)* |
+| **Pulau Tengah — Inti Cakra** *(Pusat)* | Pelataran kompas batu-emas melingkar dengan **Inti Portal** bercahaya lembut di tengah, titik kedatangan utama. | Navigasi cepat antar pulau satelit, indikator waktu nyata & fase bulan, akses **Peta Hierarki 3 Lapis**, & kontrol Cakra Dimensi. | Publik & Pemilik |
+| **Satelit 1 — Pulau Belajar** *(Utara)* | Paviliun kayu-kaca tenang menghadap cakrawala pegunungan & lautan awan, meja fokus, rak buku. | **Ruang Belajar:** timer Pomodoro/Deep Work, catatan materi per topik, daftar bacaan, statistik fokus, & audio belajar. | Privat *(Login)* |
+| **Satelit 2 — Pulau Santai, Jurnal & Cermin** *(Timur)* | Taman langit hangat, sudut istirahat/teh, papan kebiasaan, dan **Cermin Kustomisasi** penuh. | **Jurnal harian** (Privat/Publik), pelacak kebiasaan & tugas (**Habit & To-do**), kontrol suara alam/musik, serta kustomisasi avatar & tema. | Privat *(jurnal publik opsional)* |
+| **Satelit 3 — Pulau Galeri Karya** *(Selatan)* | Anjungan pameran langit terbuka dengan bingkai karya & podium proyek interaktif. | **Portofolio Publik:** etalase proyek, profil diri, galeri visual, dan tulisan publik *(editor khusus pemilik)*. | **Publik** *(Edit: Pemilik)* |
+| **Satelit 4 — Dermaga Portal** *(Barat)* | Dermaga awan dengan gerbang-gerbang bercahaya yang mengarah ke luar orbit. | **Hub Dunia Cabang:** akses langsung ke portal Dunia Cabang, penjelajah **Peta Hierarki 3 Lapis** (Cakraloka → Dunia Cabang → Retakan Portal), & panel kelola portal. | Publik *(Kelola: Pemilik)* |
 
 ---
 
-## 3. Pipeline Visual 3D → 2D Anime & Dual-Mode UX
+## 3. Estetika 2D Anime, Atmosfer & Dual-Mode UX
 
-- **Shader NPR / Cel-Shading:** `MeshToonMaterial` dengan *gradient map* tegas 3–4 jenjang, warna bayangan indigo/hangat, garis tepi anime (*inverted-hull outline* selektif), serta *rim lighting* saat senja & malam.
-- **Atmosfer Real-Time:** Siklus waktu nyata (Fajar, Siang, Senja, Malam), fase bulan asli (~29,53 hari), bintang & bintang jatuh, awan bergaya lukisan, dan pergantian latar **Cakra Dimensi**.
-- **Karakter 3D Anime:** Dukungan `@pixiv/three-vrm` (`MToon` shader bawaan) dengan karakter *stylized* default siap pakai sebelum model VRoid `.vrm` pribadi diunggah.
-- **Adaptive Quality (HP & PC):** Preset grafis *Otomatis / Hemat / Seimbang / Tinggi* yang mengatur DPR, bayangan, partikel, dan *post-processing*.
-- **Dual-Mode UX:**
-  - **World Mode:** Kamera orbit 360°, *tap-to-move* (HP) & klik/WASD (PC), interaksi *3D hotspot*.
-  - **Workspace Overlay:** Dock kaca bergaya anime modern (dapat dilipat) untuk akses 1 klik ke Ruang Belajar, Jurnal, Habit, Portofolio, Portal, Cermin, & Audio Mixer.
+- **Tema Alam Utama (Cakra Dimensi Awal):** **Lautan Awan & Pegunungan** hangat bergaya ilustrasi anime / Ghibli — menampilkan lautan awan berlapis di bawah pulau, siluet pegunungan jauh, siklus waktu nyata (**Fajar, Siang, Senja, Malam**), fase bulan asli (~29,53 hari), bintang malam, serta arsitektur **Cakra Dimensi** modular agar tema pemandangan baru dapat ditambahkan kapan saja.
+- **Pipeline Cel-Shading / NPR:** `MeshToonMaterial` dengan *gradient map* tegas 3–4 jenjang, warna bayangan hangat/nila (bukan hitam kusam), garis tepi anime selektif (*inverted-hull outline*), serta *rim lighting* saat senja dan malam.
+- **Karakter 3D Anime (`VRM` + Avatar Bawaan):** Mulai dengan karakter stylized bawaan yang ekspresif dan ringan, lalu mendukung unggah model VRoid `.vrm` pribadi melalui `@pixiv/three-vrm` (`MToon`, kedip mata, *LookAt*, animasi idle/jalan melintasi Jembatan Cahaya/duduk belajar) yang diatur lewat **Cermin Kustomisasi**.
+- **Seimbang di HP & PC (Dual-Mode UX + Adaptive Quality):**
+  - **World Mode:** Kamera orbit 360°, *tap-to-move* (HP) & klik/WASD (PC), melintasi Jembatan Cahaya, serta interaksi *3D hotspot* & portal.
+  - **Workspace Overlay:** Dock kaca ringkas 1-klik untuk langsung membuka Ruang Belajar, Jurnal, Habit/To-do, Galeri Karya, Peta 3 Lapis Portal, Cermin, & Audio Mixer tanpa terhambat navigasi 3D.
+  - **Adaptive Quality:** Preset grafis *Otomatis / Hemat / Seimbang / Tinggi* yang menyesuaikan DPR, bayangan, jumlah awan/partikel, agar tetap lancar di HP dan tajam di PC.
 
 ---
 
 ## 4. Arsitektur Teknis, Hosting & Cloud Sync
 
-- **Front-End:** Vite + TypeScript + Three.js + `@pixiv/three-vrm` + Web Audio API.
+- **Front-End:** `Vite + TypeScript + Three.js` (+ `@pixiv/three-vrm` di Fase 3 & Web Audio API).
+- **Struktur Kode (`src/`):**
+  - `src/engine/` — Mesin 3D anime, shader cel-shading, siklus waktu/bulan, Cakra Dimensi, & Adaptive Quality.
+  - `src/world/` — Geometri Pulau Tengah + 4 Pulau Satelit + Jembatan Cahaya, serta model data **3 Lapis Dunia** (Portal Dunia Cabang & Retakan Portal).
+  - `src/character/` — Avatar 3D stylized bawaan, pemuat `@pixiv/three-vrm`, pose/animasi, & Cermin Kustomisasi.
+  - `src/features/` — Ruang Belajar, Jurnal, Habit/To-do, Galeri Karya Publik, Hub Portal 3 Lapis, & Audio Mixer.
+  - `src/services/` — Cache lokal browser, ekspor/impor backup JSON, serta Firebase Auth & Firestore (Fase 4).
+  - `src/ui/` — Dual-Mode HUD, Peta Hierarki Cakra, & Workspace Overlay responsif.
 - **Hosting & CI/CD:** GitHub Pages (`https://trimoy.github.io/cakraloka/`) via GitHub Actions otomatis dari branch `main`.
-- **Login & Database:** Firebase Auth (Google Sign-In) + Cloud Firestore + `firestore.rules`:
-  - Koleksi publik (`public/*`, `public_projects/*`, `public_notes/*`, `public_portals/*`): baca bebas untuk pengunjung, tulis khusus UID pemilik.
-  - Koleksi privat (`users/{uid}/study_topics/*`, `study_sessions/*`, `journals/*`, `habits/*`, `todos/*`, `preferences/main`): baca/tulis ketat hanya `request.auth.uid == uid`.
-- **Ketahanan Data:** Cache lokal browser + fitur ekspor/impor backup JSON.
+- **Login & Cloud Sync (Fase 4):** Firebase Auth (Google Sign-In) + Cloud Firestore + `firestore.rules`:
+  - **Koleksi publik** (`public_profile/*`, `public_projects/*`, `public_notes/*`, `public_worlds/*` untuk Dunia Cabang & Retakan Portal publik): baca bebas untuk pengunjung tanpa login, tulis khusus UID pemilik.
+  - **Koleksi privat** (`users/{uid}/study_topics/*`, `study_sessions/*`, `journals/*`, `habits/*`, `todos/*`, `private_worlds/*`, `preferences/main`): baca/tulis ketat hanya `request.auth.uid == uid`.
+- **Tata Kelola Google Drive:** Folder `Cakraloka` menyimpan file mentah berukuran besar dalam 3 folder utama (`01_Dokumen_Blueprint`, `02_Aset_3D_dan_VRM`, `03_Audio_dan_Visual`), sementara hanya aset final terkompresi yang masuk ke `public/assets/` di repositori GitHub.
 
 ---
 
 ## 5. Peta Jalan Pengembangan
 
-1. **Fase 0 — Identitas, Repo, Drive & Blueprint** *(Selesai)*
-2. **Fase 1 — Fondasi Mesin 3D Anime, Siklus Langit/Dimensi, HUD Dasar & Auto-Deploy GitHub Pages**
-3. **Fase 2 — Dunia 3D 5 Zona (termasuk Paviliun Ruang Belajar) & Lanskap Audio Adaptif**
-4. **Fase 3 — Karakter 3D Anime (`VRM` + Default Stylized) & Cermin Kustomisasi**
-5. **Fase 4 — Login Google, Cloud Sync (Firestore + Security Rules) & Semua Fitur All-in-One**
-6. **Fase 5 — Optimasi Performa HP/PC, PWA & Rilis V1.0**
+1. **Fase 0 (Fase Awal) — Identitas, Kosmologi 3 Lapis, Orbit Cakra, Repo, Drive & Blueprint v2.0** *(Selesai)*
+2. **Fase 1 — Panggung Pulau Langit Orbit Cakra & Mesin 3D Anime:** Pulau Tengah Inti Cakra + 4 Pulau Satelit & Jembatan Cahaya, latar **Lautan Awan & Pegunungan** ala Ghibli, shader *cel-shading*, siklus waktu & fase bulan nyata, Adaptive Quality, HUD navigasi dasar, & live GitHub Pages.
+3. **Fase 2 — Detail 4 Pulau Satelit, Sistem Portal 3 Lapis & Audio Adaptif:** Arsitektur detail tiap pulau satelit, **Peta Hierarki Cakra** (Cakraloka → Dunia Cabang → Retakan Portal), transisi portal sinematik, prototipe 1 Dunia Cabang + Retakan Portal internal, & Web Audio adaptif.
+4. **Fase 3 — Karakter 3D Anime (`VRM` + Avatar Bawaan) & Cermin Kustomisasi:** Integrasi `@pixiv/three-vrm`, avatar bawaan siap pakai, navigasi karakter melintasi Jembatan Cahaya, pose duduk/santai, & Cermin Kustomisasi.
+5. **Fase 4 — Login Google, Cloud Sync & Semua Fitur Harian All-in-One:** Firebase Auth + Firestore + Security Rules; Ruang Belajar penuh, Jurnal, Habit/To-do, Editor Galeri Portofolio Publik, & Pengelola Portal 3 Lapis (Hybrid internal & eksternal).
+6. **Fase 5 — Optimasi HP/PC, PWA, Ekspansi Tema & Rilis V1.0:** Kompresi aset, tuning FPS HP & PC, PWA *Add to Home Screen*, ekspor/impor backup JSON, opsi tema Cakra Dimensi tambahan, & rilis penuh V1.0.
