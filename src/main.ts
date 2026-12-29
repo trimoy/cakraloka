@@ -6,8 +6,11 @@ import {
   CameraRig,
   computeAtmosphere,
   createSkySystem,
+  DEFAULT_DIMENSION_ID,
   detectEngineCapabilities,
   getRealtimeHour,
+  isDimensionId,
+  type DimensionId,
   type QualityConfig,
   type QualityPreset,
   type TimeMode,
@@ -16,6 +19,17 @@ import {
   AvatarRig,
   CharacterController,
 } from '@/character';
+import {
+  createWorkspaceOverlay,
+  WorkspaceStore,
+  type WorkspaceOverlay,
+  type WorkspaceTabId,
+} from '@/features';
+import {
+  CloudSyncService,
+  exportCakralokaBackup,
+  parseCakralokaBackupFile,
+} from '@/services';
 import {
   createGhibliBackdrop,
   createLanternValleyRealm,
@@ -32,6 +46,28 @@ import {
   type ActiveFocus,
   type ActiveWorldLocation,
 } from '@/ui';
+
+const DIMENSION_STORAGE_KEY = 'cakraloka.v1.dimension';
+
+function loadSavedDimension(): DimensionId {
+  try {
+    const raw = window.localStorage.getItem(DIMENSION_STORAGE_KEY);
+    if (isDimensionId(raw)) {
+      return raw;
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+  return DEFAULT_DIMENSION_ID;
+}
+
+function saveDimension(id: DimensionId): void {
+  try {
+    window.localStorage.setItem(DIMENSION_STORAGE_KEY, id);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function bootstrap(): void {
   const canvas = document.getElementById('cakraloka-canvas') as HTMLCanvasElement | null;
@@ -98,8 +134,11 @@ function bootstrap(): void {
   let activeRealm: InternalRealmScene | null = null;
   let activeLocation: ActiveWorldLocation = { layer: 'main-world' };
   let followCam = false;
+  let activeDimensionId: DimensionId = loadSavedDimension();
+  backdrop.setDimension(activeDimensionId);
 
   const portalRegistry = new PortalRegistry();
+  const workspaceStore = new WorkspaceStore();
   const cameraRig = new CameraRig(canvas, world.cameraPresets.overview);
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -111,6 +150,7 @@ function bootstrap(): void {
   let timeMode: TimeMode = 'realtime';
   let manualHour = getRealtimeHour();
   let hud: ReturnType<typeof createCakralokaHud> | null = null;
+  let workspaceOverlay: WorkspaceOverlay | null = null;
 
   const audio = new AdaptiveAudioEngine((state) => {
     hud?.updateAudio(state);
@@ -127,6 +167,13 @@ function bootstrap(): void {
   });
   characterController.setLayerSpawn('main-world');
   avatarRig.group.position.copy(characterController.position);
+
+  const applyDimension = (nextId: DimensionId): void => {
+    activeDimensionId = nextId;
+    saveDimension(nextId);
+    backdrop.setDimension(nextId);
+    syncAtmosphereImmediate();
+  };
 
   const applyQuality = (config: QualityConfig): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, config.maxDpr);
@@ -308,6 +355,12 @@ function bootstrap(): void {
     }
   };
 
+  const openWorkspace = (tab?: WorkspaceTabId): void => {
+    audio.playUiTap();
+    hud?.closePanels();
+    workspaceOverlay?.open(tab);
+  };
+
   hud = createCakralokaHud(overlay, {
     onFocusChange: focusIsland,
     onRealmCameraFocus: (presetKey) => {
@@ -331,6 +384,10 @@ function bootstrap(): void {
       timeMode = 'manual';
       manualHour = ((hour % 24) + 24) % 24;
       syncAtmosphereImmediate();
+    },
+    onSetDimension: (dimensionId) => {
+      audio.playIslandChime();
+      applyDimension(dimensionId);
     },
     onSetQualityPreset: (preset: QualityPreset) => {
       audio.playUiTap();
@@ -382,7 +439,78 @@ function bootstrap(): void {
       }
       hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
     },
+    onOpenWorkspace: openWorkspace,
   });
+
+  // Cloud Sync (optional lazy Firebase Auth + Firestore) & Dual-Mode Workspace Overlay
+  const cloudSync = new CloudSyncService({
+    getWorkspace: () => workspaceStore.getData(),
+    applyWorkspace: (next) => workspaceStore.replaceAll(next),
+    getBranches: () => portalRegistry.getBranches(),
+    applyBranches: (next) => portalRegistry.replaceBranches(next),
+    getAvatarAppearance: () => avatarRig.getStatus().appearance,
+    applyAvatarAppearance: (patch) => avatarRig.updateAppearance(patch),
+    getDimensionId: () => activeDimensionId,
+    applyDimensionId: (id) => {
+      if (isDimensionId(id)) {
+        applyDimension(id);
+      }
+    },
+    onStateChange: (state) => {
+      workspaceOverlay?.updateCloudState(state);
+    },
+  });
+
+  // Mount Workspace Overlay AFTER createCakralokaHud so it sits inside .hud-root and inherits skyTone!
+  workspaceOverlay = createWorkspaceOverlay(overlay, workspaceStore, {
+    onTimerComplete: () => {
+      audio.playIslandChime();
+    },
+    onUiTap: () => {
+      audio.playUiTap();
+    },
+    onSignInGoogle: () => {
+      void cloudSync.signInWithGoogle();
+    },
+    onSignOut: () => {
+      void cloudSync.signOut();
+    },
+    onSyncNow: () => {
+      void cloudSync.syncNow();
+    },
+    onExportBackup: () => {
+      audio.playIslandChime();
+      exportCakralokaBackup({
+        workspace: workspaceStore.getData(),
+        branches: [...portalRegistry.getBranches()],
+        avatarAppearance: avatarRig.getStatus().appearance,
+      });
+      cloudSync.setStatusMessage(
+        'Backup JSON lengkap berhasil diunduh ke perangkatmu.',
+      );
+    },
+    onImportBackup: (file) => {
+      void (async () => {
+        try {
+          const bundle = await parseCakralokaBackupFile(file);
+          workspaceStore.replaceAll(bundle.workspace);
+          portalRegistry.replaceBranches(bundle.branches);
+          if (bundle.avatarAppearance) {
+            avatarRig.updateAppearance(bundle.avatarAppearance);
+          }
+          audio.playIslandChime();
+          cloudSync.setStatusMessage(
+            `Backup Cakraloka (${bundle.exportedAt.slice(0, 10)}) berhasil dipulihkan!`,
+          );
+        } catch (err) {
+          cloudSync.setStatusMessage(
+            err instanceof Error ? err.message : 'Gagal membaca file backup JSON.',
+          );
+        }
+      })();
+    },
+  });
+  workspaceOverlay.updateCloudState(cloudSync.getState());
 
   hud.updateBranches(portalRegistry.getBranches());
   const unsubscribeRegistry = portalRegistry.subscribe((branches) => {
@@ -468,7 +596,7 @@ function bootstrap(): void {
 
     const now = new Date();
     const hour = timeMode === 'realtime' ? getRealtimeHour(now) : manualHour;
-    const atmosphere = computeAtmosphere(hour, now);
+    const atmosphere = computeAtmosphere(hour, now, activeDimensionId);
 
     const isNightKey = atmosphere.sunDirection.y < -0.04;
     const lightDir = isNightKey ? atmosphere.moonDirection : atmosphere.sunDirection;
@@ -487,7 +615,10 @@ function bootstrap(): void {
     rimLight.intensity = 0.24 + atmosphere.lanternGlow * 0.22;
 
     fog.color.copy(atmosphere.fogColor);
-    fog.density = atmosphere.phase === 'malam' ? 0.0022 : 0.0026;
+    fog.density =
+      activeDimensionId === 'nebula-kosmik' || atmosphere.phase === 'malam'
+        ? 0.0021
+        : 0.0026;
 
     const pixelRatio = renderer.getPixelRatio();
     sky.update(atmosphere, elapsedSeconds, pixelRatio);
@@ -495,7 +626,7 @@ function bootstrap(): void {
     world.update(atmosphere, elapsedSeconds, reduceMotion);
     audio.setEnvironment(atmosphere.phase, 'main-world');
 
-    const hudKey = `${atmosphere.clockText}-${atmosphere.phase}-${timeMode}-${atmosphere.lunar.label}`;
+    const hudKey = `${atmosphere.clockText}-${atmosphere.phase}-${timeMode}-${atmosphere.lunar.label}-${activeDimensionId}`;
     if (forceHud || hudKey !== lastHudClockKey) {
       lastHudClockKey = hudKey;
       hud?.updateAtmosphere(atmosphere, timeMode);
@@ -514,6 +645,15 @@ function bootstrap(): void {
     cameraRig.resize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener('resize', onResize);
+
+  // Register PWA Service Worker cleanly in production builds for offline-first caching
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      void navigator.serviceWorker
+        .register(`${import.meta.env.BASE_URL}sw.js`)
+        .catch(() => undefined);
+    });
+  }
 
   const startMs = performance.now();
   let prevFrameMs = startMs;
@@ -566,6 +706,8 @@ function bootstrap(): void {
     window.removeEventListener('resize', onResize);
     unsubscribeRegistry();
     clearActiveRealm();
+    workspaceOverlay?.dispose();
+    cloudSync.dispose();
     characterController.dispose();
     avatarRig.dispose();
     audio.dispose();

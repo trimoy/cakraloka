@@ -1,3 +1,7 @@
+export * from './types';
+export * from './workspaceStore';
+export * from './workspaceOverlay';
+
 export type WorkspaceFeatureId =
   | 'ruang-belajar'
   | 'jurnal'

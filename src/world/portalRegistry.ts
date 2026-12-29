@@ -200,6 +200,15 @@ export class PortalRegistry {
     return rift;
   }
 
+  replaceBranches(next: BranchWorldNode[]): void {
+    if (!Array.isArray(next) || next.length === 0) return;
+    this.branches = next.map((b) => ({
+      ...b,
+      rifts: Array.isArray(b.rifts) ? b.rifts.map((r) => ({ ...r })) : [],
+    }));
+    this.persistAndNotify();
+  }
+
   resetDefaults(): void {
     this.branches = cloneDefaults();
     this.persistAndNotify();

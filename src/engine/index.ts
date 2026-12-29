@@ -8,14 +8,6 @@ export * from './quality';
 export * from './cameraRig';
 export * from './audio';
 
-/**
- * Tema Cakra Dimensi awal dimulai dari Lautan Awan & Pegunungan (ala Ghibli),
- * dengan kontrak modular agar tema langit/alam tambahan dapat didaftarkan belakangan.
- */
-export type DimensionId = 'lautan-awan-pegunungan' | (string & {});
-
-export const DEFAULT_DIMENSION_ID: DimensionId = 'lautan-awan-pegunungan';
-
 export interface EngineCapabilities {
   threeRevision: string;
   webgl2Supported: boolean;

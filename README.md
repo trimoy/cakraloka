@@ -23,10 +23,10 @@
 
 ## Pilar Teknis
 
-- **3D Berwajah 2D Anime:** `Vite + TypeScript + Three.js` dengan *cel-shading* hangat berlatar **Lautan Awan & Pegunungan**, plus **Adaptive Quality** agar seimbang di HP maupun PC.
-- **Dual-Mode UX:** Jelajah 3D melintasi Jembatan Cahaya (*World Mode*) sekaligus tombol akses cepat 1-klik (*Workspace Overlay*).
+- **3D Berwajah 2D Anime:** `Vite + TypeScript + Three.js` dengan *cel-shading* hangat dan **4 tema Cakra Dimensi** (*Lautan Awan & Pegunungan*, *Cakrawala Samudra*, *Kota Malam Lentera*, *Nebula Kosmik*), plus **Adaptive Quality** agar seimbang di HP maupun PC.
+- **Dual-Mode UX:** Jelajah 3D melintasi Jembatan Cahaya (*World Mode*) sekaligus tombol akses cepat 1-klik (*Ruang Kerja Overlay*: Ruang Belajar, Jurnal, Habit/To-do, Galeri Karya, & Cloud/Backup).
 - **Karakter 3D Anime:** Avatar bawaan siap pakai dan dukungan model VRoid `.vrm` pribadi (`@pixiv/three-vrm`).
-- **Gratis & Tersinkron:** Hosting statis GitHub Pages + **Firebase Auth (Google Sign-In)** & **Cloud Firestore** untuk sinkronisasi HP ↔ PC (Fase 4).
+- **Gratis, Offline-Ready & Tersinkron:** Hosting statis GitHub Pages + **PWA** (*Add to Home Screen* & cache offline) + **Ekspor/Impor Backup JSON** + integrasi **Firebase Auth (Google Sign-In)** & **Cloud Firestore** (dengan `firestore.rules` teraudit).
 
 ## Struktur Repositori
 
@@ -34,15 +34,17 @@
 cakraloka/
 ├── .github/workflows/deploy.yml   # Auto-deploy GitHub Pages via GitHub Actions
 ├── docs/BLUEPRINT.md              # Master Blueprint v2.0
-├── public/assets/                 # Aset produksi terkompresi (vrm, models, textures, audio, icons, images)
+├── firebase-blueprint.json        # Skema koleksi publik & privat Cloud Firestore
+├── firestore.rules                # Aturan keamanan Firestore teraudit
+├── public/                        # Manifest PWA, Service Worker, & aset produksi
 └── src/
-    ├── engine/                    # Mesin 3D anime (Three.js, cel-shading, Adaptive Quality, siklus langit)
+    ├── engine/                    # Mesin 3D anime (Three.js, cel-shading, 4 Cakra Dimensi, siklus langit, Adaptive Quality, Web Audio)
     ├── world/                     # Pulau Langit Orbit Cakra & arsitektur 3 Lapis Dunia (Portal & Retakan)
     ├── character/                 # Karakter 3D anime (avatar bawaan + @pixiv/three-vrm)
-    ├── features/                  # Ruang Belajar, Jurnal, Habit/To-do, Galeri Karya, & Hub Portal 3 Lapis
-    ├── services/                  # Cache lokal, backup JSON, & Firebase Auth/Firestore (Fase 4)
+    ├── features/                  # Ruang Kerja Dual-Mode (Ruang Belajar, Jurnal, Habit/To-do, Galeri Karya)
+    ├── services/                  # Cache lokal, backup JSON, & lazy Firebase Auth/Firestore
     ├── styles/                    # Stylesheet modern responsif & adaptif tema terang/gelap
-    └── ui/                        # Dual-Mode HUD, Peta Hierarki Cakra, & Workspace Overlay
+    └── ui/                        # Dual-Mode HUD, Peta Hierarki Cakra, & Cermin Kustomisasi
 ```
 
 ## Menjalankan Secara Lokal
@@ -54,11 +56,11 @@ npm run build    # Cek TypeScript & build produksi (dist/)
 npm run preview  # Pratinjau hasil build produksi
 ```
 
-## Status Pengembangan
+## Status Pengembangan (Rilis V1.0 — Siap Evaluasi)
 
 - [x] **Fase 0 (Fase Awal):** Identitas, Kosmologi 3 Lapis, tata ruang *Orbit Cakra*, repositori, struktur Google Drive, Master Blueprint v2.0, fondasi `Vite + TypeScript + Three.js`, & workflow GitHub Pages.
 - [x] **Fase 1:** Panggung Pulau Langit *Orbit Cakra* (Pulau Tengah + 4 Satelit + Jembatan Cahaya), Lautan Awan & Pegunungan ala Ghibli, siklus langit/bulan, Adaptive Quality, & HUD dasar.
 - [x] **Fase 2:** Detail 4 Pulau Satelit, Sistem Portal 3 Lapis (*Peta Hierarki Cakra* + Dunia Cabang & Retakan Portal), & Audio Adaptif.
 - [x] **Fase 3:** Karakter 3D Anime (`VRM` + Avatar Bawaan) & Cermin Kustomisasi.
-- [ ] **Fase 4:** Login Google, Cloud Sync (Firestore + Security Rules), & Semua Fitur Harian All-in-One.
-- [ ] **Fase 5:** Optimasi HP/PC, PWA, ekspansi tema Cakra Dimensi, & Rilis V1.0.
+- [x] **Fase 4:** Ruang Kerja Dual-Mode All-in-One (Ruang Belajar + Pomodoro, Jurnal Privat/Publik, Habit & Tugas, Galeri Karya), Backup JSON, serta integrasi Firebase Auth + Cloud Firestore + `firestore.rules` teraudit.
+- [x] **Fase 5:** 4 Tema **Cakra Dimensi** (*Awan & Gunung*, *Samudra*, *Kota Lentera*, *Nebula*), PWA (*manifest*, ikon, & Service Worker offline), & Rilis V1.0.

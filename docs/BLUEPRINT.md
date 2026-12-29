@@ -2,7 +2,7 @@
 
 *Dokumen Rancangan Induk — Kosmologi 3 Lapis Dunia, Pulau Langit Orbit Cakra, Arsitektur Teknis, dan Peta Jalan Pengembangan*
 
-- **Status:** Fase Awal (Konsep Terkunci — Siap Masuk Fase 1)
+- **Status:** Rilis V1.0 Selesai (Fase 0–5 Rampung — Siap Evaluasi & Pendalaman Fitur)
 - **Repositori:** https://github.com/trimoy/cakraloka
 - **Target Live URL:** https://trimoy.github.io/cakraloka/
 - **Google Drive:** https://drive.google.com/drive/folders/1Ua7ar9xrduB5XNAH5PiqmfdkOe2qJF6Z
@@ -74,5 +74,5 @@ Daratan utama Cakraloka berbentuk **Pulau Langit Melingkar (Orbit Cakra)**: satu
 2. **Fase 1 — Panggung Pulau Langit Orbit Cakra & Mesin 3D Anime** *(Selesai)*: Pulau Tengah Inti Cakra + 4 Pulau Satelit & Jembatan Cahaya, latar **Lautan Awan & Pegunungan** ala Ghibli, shader *cel-shading*, siklus waktu & fase bulan nyata, Adaptive Quality, HUD navigasi dasar, & live GitHub Pages.
 3. **Fase 2 — Detail 4 Pulau Satelit, Sistem Portal 3 Lapis & Audio Adaptif** *(Selesai)*: Arsitektur detail tiap pulau satelit, **Peta Hierarki Cakra** (Cakraloka → Dunia Cabang → Retakan Portal), transisi portal sinematik, prototipe 1 Dunia Cabang (`Lembah Lentera`) + Retakan Portal internal (`Ruang Bintang Mini`), & Web Audio adaptif.
 4. **Fase 3 — Karakter 3D Anime (`VRM` + Avatar Bawaan) & Cermin Kustomisasi** *(Selesai)*: Integrasi `@pixiv/three-vrm` (*lazy-loaded* + penyimpanan IndexedDB), avatar stylized bawaan siap pakai, navigasi karakter melintasi Jembatan Cahaya, pose duduk/santai/melambai, & Cermin Kustomisasi.
-5. **Fase 4 — Login Google, Cloud Sync & Semua Fitur Harian All-in-One:** Firebase Auth + Firestore + Security Rules; Ruang Belajar penuh, Jurnal, Habit/To-do, Editor Galeri Portofolio Publik, & Pengelola Portal 3 Lapis (Hybrid internal & eksternal).
-6. **Fase 5 — Optimasi HP/PC, PWA, Ekspansi Tema & Rilis V1.0:** Kompresi aset, tuning FPS HP & PC, PWA *Add to Home Screen*, ekspor/impor backup JSON, opsi tema Cakra Dimensi tambahan, & rilis penuh V1.0.
+5. **Fase 4 — Login Google, Cloud Sync & Semua Fitur Harian All-in-One** *(Selesai)*: Firebase Auth + Cloud Firestore + `firestore.rules` teraudit + `firebase-blueprint.json`; Ruang Kerja Dual-Mode penuh (Ruang Belajar + Pomodoro, Jurnal Privat/Publik, Habit & Tugas, Editor Galeri Karya Publik, & Backup JSON).
+6. **Fase 5 — Optimasi HP/PC, PWA, Ekspansi Tema & Rilis V1.0** *(Selesai)*: 4 tema **Cakra Dimensi** (*Lautan Awan & Pegunungan*, *Cakrawala Samudra*, *Kota Malam Lentera*, *Nebula Kosmik*), PWA (*manifest*, ikon, & Service Worker offline), & Rilis V1.0 siap evaluasi mendalam.
