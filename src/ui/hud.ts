@@ -1,14 +1,17 @@
 import {
+  DIMENSION_THEMES,
   PHASE_LABELS,
   PHASE_PRESET_HOURS,
   type AtmosphereState,
   type AudioPresetId,
   type AudioState,
+  type DimensionId,
   type QualityConfig,
   type QualityPreset,
   type TimeMode,
   type TimePhase,
 } from '@/engine';
+import type { WorkspaceTabId } from '@/features';
 import {
   ACCENT_SWATCHES,
   HAIR_SWATCHES,
@@ -48,6 +51,7 @@ export interface HudCallbacks {
   onAddRiftPortal: (input: NewRiftInput) => boolean;
   onSetRealtime: () => void;
   onSetManualHour: (hour: number) => void;
+  onSetDimension: (dimensionId: DimensionId) => void;
   onSetQualityPreset: (preset: QualityPreset) => void;
   onToggleAudio: () => void;
   onSetAudioPreset: (preset: AudioPresetId) => void;
@@ -61,6 +65,7 @@ export interface HudCallbacks {
   onRemoveVrm: () => void;
   onResetAvatarStyle: () => void;
   onToggleFollowCam: () => void;
+  onOpenWorkspace: (tab?: WorkspaceTabId) => void;
 }
 
 export interface CakralokaHud {
@@ -176,15 +181,23 @@ export function createCakralokaHud(
     return btn;
   };
 
+  const workspaceBtn = makeActionBtn('Kerja', 'Buka Ruang Kerja Dual-Mode (Belajar, Jurnal, Habit, Galeri, Cloud)');
+  workspaceBtn.classList.add('hud-btn--accent');
+  workspaceBtn.addEventListener('click', () => {
+    openPanel = null;
+    syncPanels();
+    callbacks.onOpenWorkspace();
+  });
+
   const mapBtn = makeActionBtn('Peta', 'Buka peta hierarki 3 lapis dunia', 'panel-map');
   const mirrorBtn = makeActionBtn('Cermin', 'Buka Cermin Kustomisasi karakter dan VRM', 'panel-mirror');
   const audioBtn = makeActionBtn('Audio', 'Buka mixer Web Audio adaptif', 'panel-audio');
-  const skyBtn = makeActionBtn('Langit', 'Pengaturan langit dan waktu', 'panel-sky');
+  const skyBtn = makeActionBtn('Langit', 'Pengaturan langit, waktu, dan Cakra Dimensi', 'panel-sky');
   const qualityBtn = makeActionBtn('Grafis', 'Pengaturan kualitas grafis', 'panel-quality');
   const cleanBtn = makeActionBtn('Bersih', 'Sembunyikan antarmuka untuk tampilan penuh');
   cleanBtn.setAttribute('aria-pressed', 'false');
 
-  actions.append(mapBtn, mirrorBtn, audioBtn, skyBtn, qualityBtn, cleanBtn);
+  actions.append(workspaceBtn, mapBtn, mirrorBtn, audioBtn, skyBtn, qualityBtn, cleanBtn);
   topBar.append(brandPill, actions);
 
   const restoreBtn = document.createElement('button');
@@ -708,11 +721,31 @@ export function createCakralokaHud(
 
   sliderWrap.append(sliderHeader, hourSlider);
 
+  const dimSection = document.createElement('div');
+  dimSection.className = 'hud-mirror-section';
+  const dimLabel = document.createElement('span');
+  dimLabel.className = 'hud-mini-label';
+  dimLabel.textContent = 'Cakra Dimensi (Tema Alam 3D)';
+  const dimRow = document.createElement('div');
+  dimRow.className = 'hud-chip-grid';
+  const dimChips = new Map<DimensionId, HTMLButtonElement>();
+  for (const theme of DIMENSION_THEMES) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'hud-chip';
+    chip.textContent = theme.shortLabel;
+    chip.title = theme.description;
+    chip.addEventListener('click', () => callbacks.onSetDimension(theme.id));
+    dimChips.set(theme.id, chip);
+    dimRow.append(chip);
+  }
+  dimSection.append(dimLabel, dimRow);
+
   const lunarDetail = document.createElement('p');
   lunarDetail.className = 'hud-panel-footnote';
   lunarDetail.textContent = 'Fase bulan astronomis nyata (~29,53 hari)';
 
-  skyPanel.append(skyTitle, skyMeta, phaseRow, sliderWrap, lunarDetail);
+  skyPanel.append(skyTitle, skyMeta, phaseRow, sliderWrap, dimSection, lunarDetail);
 
   // Panel 5: Adaptive Quality Control
   const qualityPanel = document.createElement('section');
@@ -1217,28 +1250,76 @@ export function createCakralokaHud(
 
       cardActions.append(enterLembah, openMap);
       cardActions.hidden = false;
+    } else if (target === 'pulau-belajar') {
+      const openStudy = document.createElement('button');
+      openStudy.type = 'button';
+      openStudy.className = 'hud-chip hud-chip--primary';
+      openStudy.textContent = 'Buka Ruang Belajar ✦';
+      openStudy.addEventListener('click', () => callbacks.onOpenWorkspace('belajar'));
+
+      const openTodo = document.createElement('button');
+      openTodo.type = 'button';
+      openTodo.className = 'hud-chip';
+      openTodo.textContent = 'Habit & Tugas';
+      openTodo.addEventListener('click', () => callbacks.onOpenWorkspace('habit'));
+
+      cardActions.append(openStudy, openTodo);
+      cardActions.hidden = false;
     } else if (target === 'pulau-santai-jurnal') {
+      const openJournal = document.createElement('button');
+      openJournal.type = 'button';
+      openJournal.className = 'hud-chip hud-chip--primary';
+      openJournal.textContent = 'Buka Jurnal ✦';
+      openJournal.addEventListener('click', () => callbacks.onOpenWorkspace('jurnal'));
+
+      const openHabit = document.createElement('button');
+      openHabit.type = 'button';
+      openHabit.className = 'hud-chip';
+      openHabit.textContent = 'Habit & Tugas';
+      openHabit.addEventListener('click', () => callbacks.onOpenWorkspace('habit'));
+
       const openMirror = document.createElement('button');
       openMirror.type = 'button';
-      openMirror.className = 'hud-chip hud-chip--primary';
-      openMirror.textContent = 'Buka Cermin Kustomisasi ✦';
+      openMirror.className = 'hud-chip';
+      openMirror.textContent = 'Cermin Karakter';
       openMirror.addEventListener('click', () => {
         callbacks.onOpenMirrorView();
         openPanel = 'mirror';
         syncPanels();
       });
-      cardActions.append(openMirror);
+      cardActions.append(openJournal, openHabit, openMirror);
+      cardActions.hidden = false;
+    } else if (target === 'pulau-galeri-karya') {
+      const openGallery = document.createElement('button');
+      openGallery.type = 'button';
+      openGallery.className = 'hud-chip hud-chip--primary';
+      openGallery.textContent = 'Buka Galeri Karya ✦';
+      openGallery.addEventListener('click', () => callbacks.onOpenWorkspace('galeri'));
+
+      cardActions.append(openGallery);
       cardActions.hidden = false;
     } else if (target === 'inti-cakra') {
+      const openWs = document.createElement('button');
+      openWs.type = 'button';
+      openWs.className = 'hud-chip hud-chip--primary';
+      openWs.textContent = 'Buka Ruang Kerja ✦';
+      openWs.addEventListener('click', () => callbacks.onOpenWorkspace('belajar'));
+
+      const openCloud = document.createElement('button');
+      openCloud.type = 'button';
+      openCloud.className = 'hud-chip';
+      openCloud.textContent = 'Cloud & Backup';
+      openCloud.addEventListener('click', () => callbacks.onOpenWorkspace('cloud'));
+
       const openMap = document.createElement('button');
       openMap.type = 'button';
       openMap.className = 'hud-chip';
-      openMap.textContent = 'Peta Hierarki 3 Lapis';
+      openMap.textContent = 'Peta 3 Lapis';
       openMap.addEventListener('click', () => {
         openPanel = 'map';
         syncPanels();
       });
-      cardActions.append(openMap);
+      cardActions.append(openWs, openCloud, openMap);
       cardActions.hidden = false;
     }
 
@@ -1303,8 +1384,16 @@ export function createCakralokaHud(
       clockEl.textContent = `${atmosphere.clockText} · ${atmosphere.phaseLabel}${modeSuffix}`;
       moonEl.textContent = `${atmosphere.lunar.glyph} ${atmosphere.lunar.label}`;
 
+      const activeDim = DIMENSION_THEMES.find((d) => d.id === atmosphere.dimensionId);
+      skyMeta.textContent = `Cakra Dimensi: ${activeDim?.label ?? 'Lautan Awan & Pegunungan'}`;
+      for (const [id, chip] of dimChips) {
+        chip.dataset.active = String(id === atmosphere.dimensionId);
+      }
+
       const skyTone =
-        atmosphere.phase === 'malam' || atmosphere.phase === 'senja'
+        atmosphere.phase === 'malam' ||
+        atmosphere.phase === 'senja' ||
+        Boolean(activeDim?.prefersDarkHud)
           ? 'dark'
           : 'light';
       mount.dataset.skyTone = skyTone;

@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "Public Portfolio Profile",
+      "description": "Public creator bio displayed at Pulau Galeri Karya without login.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 1200 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "displayName", "tagline", "bio", "updatedAt"]
+    },
+    "PublicProject": {
+      "title": "Public Portfolio Project",
+      "description": "Project showcase item readable by all visitors, editable only by owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "tags": { "type": "array", "maxItems": 6 },
+        "linkUrl": { "type": "string", "maxLength": 2048 },
+        "featured": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "title", "summary", "tags", "linkUrl", "featured", "updatedAt"]
+    },
+    "PublicNote": {
+      "title": "Public Journal Note",
+      "description": "Journal entry explicitly marked public for Pulau Galeri Karya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 5000 },
+        "mood": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "title", "body", "mood", "createdAt", "updatedAt"]
+    },
+    "PublicWorld": {
+      "title": "Public Branch World & Rifts",
+      "description": "Layer 2 Branch World and nested Layer 3 Rift portals visible on Dermaga Portal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "targetKind": { "type": "string", "maxLength": 24 },
+        "targetRef": { "type": "string", "maxLength": 2048 },
+        "rifts": { "type": "array", "maxItems": 6 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "title", "description", "targetKind", "targetRef", "rifts", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "User Root Document",
+      "description": "Owner-only user root metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "PrivateWorkspaceState": {
+      "title": "Private Workspace Document",
+      "description": "Owner-only synced Study Notes, Reading List, Pomodoro Sessions, Journals, Habits, and To-dos.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "version": { "type": "number" },
+        "studyNotes": { "type": "array", "maxItems": 120 },
+        "readingList": { "type": "array", "maxItems": 100 },
+        "studySessions": { "type": "array", "maxItems": 200 },
+        "journals": { "type": "array", "maxItems": 200 },
+        "habits": { "type": "array", "maxItems": 40 },
+        "todos": { "type": "array", "maxItems": 120 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "version", "studyNotes", "readingList", "studySessions", "journals", "habits", "todos", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "Private User Preferences",
+      "description": "Owner-only avatar styling and dimension preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "hairColor": { "type": "string", "maxLength": 9 },
+        "outfitColor": { "type": "string", "maxLength": 9 },
+        "accentColor": { "type": "string", "maxLength": 9 },
+        "accessory": { "type": "string", "maxLength": 16 },
+        "dimensionId": { "type": "string", "maxLength": 48 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "hairColor", "outfitColor", "accentColor", "accessory", "dimensionId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/public_profile/{docId}": {
+      "schema": "PublicProfile",
+      "description": "Single public creator profile document ('main'), readable by visitors and writable only by owner."
+    },
+    "/public_projects/{projectId}": {
+      "schema": "PublicProject",
+      "description": "Public portfolio showcase projects readable by visitors and writable only by owner."
+    },
+    "/public_notes/{noteId}": {
+      "schema": "PublicNote",
+      "description": "Public journal writings readable by visitors and writable only by owner."
+    },
+    "/public_worlds/{worldId}": {
+      "schema": "PublicWorld",
+      "description": "Public Branch Worlds and nested Dimensional Rifts readable by visitors and writable only by owner."
+    },
+    "/users/{userId}": {
+      "schema": "UserAccount",
+      "description": "Owner-only root user account record."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": "PrivateWorkspaceState",
+      "description": "Owner-only personal productivity workspace state ('state')."
+    },
+    "/users/{userId}/preferences/{docId}": {
+      "schema": "UserPreferences",
+      "description": "Owner-only avatar customization and active dimension settings ('main')."
+    }
+  }
+}

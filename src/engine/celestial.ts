@@ -3,6 +3,57 @@ import * as THREE from 'three';
 export type TimePhase = 'fajar' | 'siang' | 'senja' | 'malam';
 export type TimeMode = 'realtime' | 'manual';
 
+export type DimensionId =
+  | 'lautan-awan-pegunungan'
+  | 'cakrawala-samudra'
+  | 'kota-malam-lentera'
+  | 'nebula-kosmik';
+
+export const DEFAULT_DIMENSION_ID: DimensionId = 'lautan-awan-pegunungan';
+
+export interface DimensionTheme {
+  id: DimensionId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  prefersDarkHud: boolean;
+}
+
+export const DIMENSION_THEMES: readonly DimensionTheme[] = [
+  {
+    id: 'lautan-awan-pegunungan',
+    label: 'Lautan Awan & Pegunungan',
+    shortLabel: 'Awan & Gunung',
+    description: 'Lautan awan Ghibli dengan cincin pegunungan bersalju di cakrawala.',
+    prefersDarkHud: false,
+  },
+  {
+    id: 'cakrawala-samudra',
+    label: 'Cakrawala Samudra',
+    shortLabel: 'Samudra',
+    description: 'Lautan cermin biru pirus berkilau dengan awan musim panas anime.',
+    prefersDarkHud: false,
+  },
+  {
+    id: 'kota-malam-lentera',
+    label: 'Kota Malam Lentera',
+    shortLabel: 'Kota Lentera',
+    description: 'Siluet cakrawala kota senja dengan ribuan cahaya lentera keemasan.',
+    prefersDarkHud: true,
+  },
+  {
+    id: 'nebula-kosmik',
+    label: 'Nebula Kosmik',
+    shortLabel: 'Nebula',
+    description: 'Kabut bintang galaksi, pita aurora kosmik, dan langit tak bertepi.',
+    prefersDarkHud: true,
+  },
+];
+
+export function isDimensionId(val: unknown): val is DimensionId {
+  return DIMENSION_THEMES.some((d) => d.id === val);
+}
+
 export interface LunarPhaseInfo {
   /** Normalized synodic phase: 0 = New Moon, 0.5 = Full Moon, 1 = next New Moon */
   phase: number;
@@ -21,6 +72,7 @@ export interface AtmosphereState {
   phase: TimePhase;
   phaseLabel: string;
   clockText: string;
+  dimensionId: DimensionId;
   lunar: LunarPhaseInfo;
   zenithColor: THREE.Color;
   midSkyColor: THREE.Color;
@@ -330,6 +382,7 @@ function lerpNum(a: number, b: number, t: number): number {
 export function computeAtmosphere(
   hour: number,
   date: Date = new Date(),
+  dimensionId: DimensionId = DEFAULT_DIMENSION_ID,
 ): AtmosphereState {
   const h = ((hour % 24) + 24) % 24;
 
@@ -370,11 +423,12 @@ export function computeAtmosphere(
 
   const phase = getTimePhase(h);
 
-  return {
+  const state: AtmosphereState = {
     hour: h,
     phase,
     phaseLabel: PHASE_LABELS[phase],
     clockText: formatHourClock(h),
+    dimensionId,
     lunar: computeLunarPhase(date),
     zenithColor: lerpColor(prev.zenith, next.zenith, t),
     midSkyColor: lerpColor(prev.mid, next.mid, t),
@@ -396,4 +450,48 @@ export function computeAtmosphere(
     lanternGlow: lerpNum(prev.lanternGlow, next.lanternGlow, t),
     bridgeGlow: lerpNum(prev.bridgeGlow, next.bridgeGlow, t),
   };
+
+  if (dimensionId === 'cakrawala-samudra') {
+    state.zenithColor.lerp(new THREE.Color('#0c77c8'), 0.42);
+    state.midSkyColor.lerp(new THREE.Color('#39c4ee'), 0.46);
+    state.horizonColor.lerp(new THREE.Color('#ccf9ff'), 0.48);
+    state.cloudMistColor.lerp(new THREE.Color('#138ac4'), 0.62);
+    state.fogColor.lerp(new THREE.Color('#8be3f7'), 0.45);
+    state.hemiSkyColor.lerp(new THREE.Color('#9beeff'), 0.35);
+    state.hemiGroundColor.lerp(new THREE.Color('#2d7da6'), 0.45);
+    state.cloudLightColor.lerp(new THREE.Color('#ffffff'), 0.35);
+    state.cloudShadowColor.lerp(new THREE.Color('#6ec0de'), 0.42);
+  } else if (dimensionId === 'kota-malam-lentera') {
+    state.zenithColor.lerp(new THREE.Color('#151a40'), 0.68);
+    state.midSkyColor.lerp(new THREE.Color('#4f386e'), 0.62);
+    state.horizonColor.lerp(new THREE.Color('#f59e62'), 0.56);
+    state.cloudMistColor.lerp(new THREE.Color('#27234a'), 0.65);
+    state.fogColor.lerp(new THREE.Color('#3c2d5c'), 0.62);
+    state.sunColor.lerp(new THREE.Color('#ffba7a'), 0.55);
+    state.sunIntensity = Math.min(state.sunIntensity, 1.15);
+    state.hemiSkyColor.lerp(new THREE.Color('#a48ed6'), 0.45);
+    state.hemiGroundColor.lerp(new THREE.Color('#36264d'), 0.55);
+    state.cloudLightColor.lerp(new THREE.Color('#ffd3a8'), 0.52);
+    state.cloudShadowColor.lerp(new THREE.Color('#392c5c'), 0.58);
+    state.starOpacity = Math.max(state.starOpacity, 0.58);
+    state.lanternGlow = Math.max(state.lanternGlow, 0.88);
+    state.bridgeGlow = Math.max(state.bridgeGlow, 0.86);
+  } else if (dimensionId === 'nebula-kosmik') {
+    state.zenithColor.lerp(new THREE.Color('#07051c'), 0.82);
+    state.midSkyColor.lerp(new THREE.Color('#1d114a'), 0.78);
+    state.horizonColor.lerp(new THREE.Color('#4f2685'), 0.72);
+    state.cloudMistColor.lerp(new THREE.Color('#130c36'), 0.78);
+    state.fogColor.lerp(new THREE.Color('#1b1140'), 0.76);
+    state.sunColor.lerp(new THREE.Color('#9de2ff'), 0.62);
+    state.sunIntensity = Math.min(state.sunIntensity, 0.98);
+    state.hemiSkyColor.lerp(new THREE.Color('#8fa3ff'), 0.55);
+    state.hemiGroundColor.lerp(new THREE.Color('#24144a'), 0.65);
+    state.cloudLightColor.lerp(new THREE.Color('#9b8aff'), 0.62);
+    state.cloudShadowColor.lerp(new THREE.Color('#20144d'), 0.68);
+    state.starOpacity = Math.max(state.starOpacity, 0.98);
+    state.lanternGlow = Math.max(state.lanternGlow, 0.95);
+    state.bridgeGlow = Math.max(state.bridgeGlow, 0.98);
+  }
+
+  return state;
 }

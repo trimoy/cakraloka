@@ -1,3 +1,6 @@
+export * from './backup';
+export * from './cloudSync';
+
 export type SyncProvider = 'local-cache' | 'firebase-firestore';
 
 export interface SyncStatus {
