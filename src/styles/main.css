@@ -513,10 +513,56 @@ body {
   font-weight: 700;
 }
 
-/* Interactive 3-Layer Hierarchy Tree & Quick-Add Form */
-.hud-panel--map {
-  max-height: min(68dvh, 32rem);
+/* Scrollable Panels (Peta 3 Lapis & Cermin Kustomisasi) */
+.hud-panel--scroll {
+  max-height: min(70dvh, 33rem);
   overflow-y: auto;
+}
+
+.hud-mirror-section {
+  margin-top: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+
+.hud-mirror-style-wrap[hidden] {
+  display: none;
+}
+
+.hud-mini-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hud-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.hud-swatch {
+  appearance: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hud-swatch:hover {
+  transform: scale(1.1);
+}
+
+.hud-swatch[data-active='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--accent);
+  transform: scale(1.1);
 }
 
 .hud-panel-head {
