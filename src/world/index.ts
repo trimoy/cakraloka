@@ -1,54 +1,122 @@
-export type ZoneAccess = 'Publik & Pemilik' | 'Privat (Login)' | 'Publik (Edit Pemilik)';
+export type IslandAccess =
+  | 'Publik & Pemilik'
+  | 'Privat (Login)'
+  | 'Publik (Edit Pemilik)'
+  | 'Publik (Kelola Pemilik)';
 
-export interface WorldZone {
+export type WorldLayer = 'main-world' | 'branch-world' | 'rift-realm';
+export type PortalTargetKind = 'internal-scene' | 'external-url';
+
+export interface OrbitIsland {
   id: string;
   name: string;
-  access: ZoneAccess;
+  role: 'core' | 'satellite';
+  directionLabel: string;
+  orbitAngleDeg: number | null;
+  access: IslandAccess;
   summary: string;
   targetPhase: 'Fase 1' | 'Fase 2';
 }
 
-export const WORLD_ZONES: readonly WorldZone[] = [
+export interface RiftPortalNode {
+  id: string;
+  layer: 'rift-realm';
+  parentBranchId: string;
+  title: string;
+  description: string;
+  targetKind: PortalTargetKind;
+  targetRef: string;
+  visibility: 'public' | 'private';
+}
+
+export interface BranchWorldNode {
+  id: string;
+  layer: 'branch-world';
+  title: string;
+  description: string;
+  targetKind: PortalTargetKind;
+  targetRef: string;
+  visibility: 'public' | 'private';
+  rifts: readonly RiftPortalNode[];
+}
+
+export interface CosmologyLayerInfo {
+  layer: WorldLayer;
+  badge: string;
+  title: string;
+  summary: string;
+}
+
+export const WORLD_COSMOLOGY: readonly CosmologyLayerInfo[] = [
   {
-    id: 'pelataran-cakra',
-    name: 'Pelataran Cakra (Pusat)',
+    layer: 'main-world',
+    badge: 'Lapis 1',
+    title: 'Cakraloka (Dunia Utama)',
+    summary: 'Pulau Langit Melingkar (Orbit Cakra) — rumah harian, Ruang Belajar, jurnal, portofolio, dan pusat portal.',
+  },
+  {
+    layer: 'branch-world',
+    badge: 'Lapis 2',
+    title: 'Dunia Cabang (Portal)',
+    summary: 'Dimasuki lewat Portal dari Inti Cakra / Dermaga Portal — mendukung scene internal maupun proyek web eksternal.',
+  },
+  {
+    layer: 'rift-realm',
+    badge: 'Lapis 3',
+    title: 'Dunia Mini (Retakan Portal)',
+    summary: 'Celah ruang di dalam Dunia Cabang yang menembus menuju dunia, eksperimen, atau ruang karya yang lebih kecil lagi.',
+  },
+] as const;
+
+export const ORBIT_ISLANDS: readonly OrbitIsland[] = [
+  {
+    id: 'inti-cakra',
+    name: 'Pulau Tengah — Inti Cakra',
+    role: 'core',
+    directionLabel: 'Pusat Orbit',
+    orbitAngleDeg: null,
     access: 'Publik & Pemilik',
-    summary: 'Halaman kompas batu hangat, navigasi 360°, serta indikator waktu & bulan nyata.',
+    summary: 'Pelataran kompas melingkar, Monumen Inti Portal, siklus waktu & fase bulan, serta 4 Jembatan Cahaya.',
     targetPhase: 'Fase 1',
   },
   {
-    id: 'ruang-belajar',
-    name: '1. Paviliun Ruang Belajar',
+    id: 'pulau-belajar',
+    name: 'Pulau Belajar',
+    role: 'satellite',
+    directionLabel: 'Satelit Utara',
+    orbitAngleDeg: 0,
     access: 'Privat (Login)',
-    summary: 'Studio belajar kayu-kaca, timer Pomodoro/Deep Work, catatan materi, & statistik fokus.',
+    summary: 'Paviliun kayu-kaca menghadap lautan awan: timer Pomodoro/Deep Work, catatan materi, daftar bacaan, & statistik fokus.',
     targetPhase: 'Fase 2',
   },
   {
-    id: 'sudut-santai',
-    name: '2. Sudut Santai, Jurnal & Cermin',
+    id: 'pulau-santai-jurnal',
+    name: 'Pulau Santai, Jurnal & Cermin',
+    role: 'satellite',
+    directionLabel: 'Satelit Timur',
+    orbitAngleDeg: 90,
     access: 'Privat (Login)',
-    summary: 'Jurnal harian, pelacak kebiasaan & tugas, serta Cermin Kustomisasi karakter dan tema.',
+    summary: 'Taman langit hangat untuk istirahat, jurnal harian, pelacak kebiasaan/tugas, serta Cermin Kustomisasi avatar VRM.',
     targetPhase: 'Fase 2',
   },
   {
-    id: 'taman-alam',
-    name: '3. Teras & Taman Alam',
-    access: 'Publik & Pemilik',
-    summary: 'Taman bunga anime, kolam cermin pemantul langit, kontrol cuaca, & mixer audio adaptif.',
-    targetPhase: 'Fase 1',
-  },
-  {
-    id: 'galeri-karya',
-    name: '4. Galeri Karya',
+    id: 'pulau-galeri-karya',
+    name: 'Pulau Galeri Karya',
+    role: 'satellite',
+    directionLabel: 'Satelit Selatan',
+    orbitAngleDeg: 180,
     access: 'Publik (Edit Pemilik)',
-    summary: 'Etalase portofolio proyek, profil diri, galeri visual, dan tulisan publik.',
+    summary: 'Anjungan pameran terbuka untuk portofolio proyek, profil diri, galeri visual, dan catatan publik.',
     targetPhase: 'Fase 2',
   },
   {
-    id: 'gerbang-cakra',
-    name: '5. Gerbang Cakra',
-    access: 'Publik (Edit Pemilik)',
-    summary: 'Hub portal lintas proyek & pemutar 4 Cakra Dimensi (Pegunungan, Samudra, Kota Malam, Kosmik).',
+    id: 'dermaga-portal',
+    name: 'Dermaga Portal',
+    role: 'satellite',
+    directionLabel: 'Satelit Barat',
+    orbitAngleDeg: 270,
+    access: 'Publik (Kelola Pemilik)',
+    summary: 'Gerbang menuju Dunia Cabang serta Peta Hierarki 3 Lapis (Cakraloka → Dunia Cabang → Retakan Portal).',
     targetPhase: 'Fase 2',
   },
 ] as const;

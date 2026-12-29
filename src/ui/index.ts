@@ -1,5 +1,5 @@
 import type { EngineCapabilities } from '@/engine';
-import { WORLD_ZONES } from '@/world';
+import { ORBIT_ISLANDS, WORLD_COSMOLOGY } from '@/world';
 
 export function renderFoundationShell(
   mount: HTMLElement,
@@ -13,7 +13,7 @@ export function renderFoundationShell(
 
   const badge = document.createElement('span');
   badge.className = 'foundation-badge';
-  badge.textContent = 'Fondasi Siap • Menuju Fase 1';
+  badge.textContent = 'Fase Awal Terkunci • Menuju Fase 1';
 
   const status = document.createElement('span');
   status.className = 'foundation-status';
@@ -30,36 +30,68 @@ export function renderFoundationShell(
   const subtitle = document.createElement('p');
   subtitle.className = 'foundation-subtitle';
   subtitle.textContent =
-    'Persimpangan Segala Dunia — fondasi Vite, TypeScript, dan Three.js telah terpasang untuk panggung 3D bergaya 2D anime, Ruang Belajar, jurnal, portofolio publik, dan Gerbang Cakra.';
+    'Dunia Utama di Pusat Orbit — Pulau Langit Melingkar (Orbit Cakra) berlatar Lautan Awan & Pegunungan 3D bergaya 2D anime, terhubung ke Dunia Cabang dan Retakan Portal.';
 
-  const list = document.createElement('ul');
-  list.className = 'zones-grid';
+  const layersTitle = document.createElement('h2');
+  layersTitle.className = 'section-label';
+  layersTitle.textContent = 'Kosmologi 3 Lapis Dunia (Mode Hybrid)';
 
-  for (const zone of WORLD_ZONES) {
+  const cosmologyList = document.createElement('ul');
+  cosmologyList.className = 'cosmology-grid';
+
+  for (const tier of WORLD_COSMOLOGY) {
     const item = document.createElement('li');
-    item.className = 'zone-item';
+    item.className = 'cosmology-item';
 
-    const name = document.createElement('h2');
+    const tierBadge = document.createElement('span');
+    tierBadge.className = 'zone-access';
+    tierBadge.textContent = tier.badge;
+
+    const tierName = document.createElement('h3');
+    tierName.className = 'zone-name';
+    tierName.textContent = tier.title;
+
+    const tierDesc = document.createElement('p');
+    tierDesc.className = 'zone-desc';
+    tierDesc.textContent = tier.summary;
+
+    item.append(tierBadge, tierName, tierDesc);
+    cosmologyList.append(item);
+  }
+
+  const islandsTitle = document.createElement('h2');
+  islandsTitle.className = 'section-label';
+  islandsTitle.textContent = 'Pulau Langit Melingkar — Orbit Cakra';
+
+  const islandList = document.createElement('ul');
+  islandList.className = 'zones-grid';
+
+  for (const island of ORBIT_ISLANDS) {
+    const item = document.createElement('li');
+    item.className =
+      island.role === 'core' ? 'zone-item zone-item--core' : 'zone-item';
+
+    const name = document.createElement('h3');
     name.className = 'zone-name';
-    name.textContent = zone.name;
+    name.textContent = island.name;
 
-    const access = document.createElement('span');
-    access.className = 'zone-access';
-    access.textContent = `${zone.access} • ${zone.targetPhase}`;
+    const meta = document.createElement('span');
+    meta.className = 'zone-access';
+    meta.textContent = `${island.directionLabel} • ${island.access} • ${island.targetPhase}`;
 
     const desc = document.createElement('p');
     desc.className = 'zone-desc';
-    desc.textContent = zone.summary;
+    desc.textContent = island.summary;
 
-    item.append(name, access, desc);
-    list.append(item);
+    item.append(name, meta, desc);
+    islandList.append(item);
   }
 
   const footer = document.createElement('footer');
   footer.className = 'foundation-footer';
 
   const note = document.createElement('span');
-  note.textContent = 'Auto-deploy GitHub Pages aktif dari branch main';
+  note.textContent = 'Tema Awal: Lautan Awan & Pegunungan (ala Ghibli) • Auto-deploy GitHub Pages';
 
   const repoLink = document.createElement('a');
   repoLink.href = 'https://github.com/trimoy/cakraloka';
@@ -68,6 +100,15 @@ export function renderFoundationShell(
   repoLink.textContent = 'trimoy/cakraloka ↗';
 
   footer.append(note, repoLink);
-  card.append(header, title, subtitle, list, footer);
+  card.append(
+    header,
+    title,
+    subtitle,
+    layersTitle,
+    cosmologyList,
+    islandsTitle,
+    islandList,
+    footer,
+  );
   mount.replaceChildren(card);
 }

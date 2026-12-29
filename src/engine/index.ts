@@ -2,7 +2,14 @@ import { REVISION } from 'three';
 
 export type QualityPreset = 'auto' | 'low' | 'balanced' | 'high';
 export type TimePhase = 'fajar' | 'siang' | 'senja' | 'malam';
-export type DimensionId = 'pegunungan' | 'samudra' | 'kota-malam' | 'kosmik';
+
+/**
+ * Tema Cakra Dimensi awal dimulai dari Lautan Awan & Pegunungan (ala Ghibli),
+ * dengan kontrak modular agar tema langit/alam tambahan dapat didaftarkan belakangan.
+ */
+export type DimensionId = 'lautan-awan-pegunungan' | (string & {});
+
+export const DEFAULT_DIMENSION_ID: DimensionId = 'lautan-awan-pegunungan';
 
 export interface EngineCapabilities {
   threeRevision: string;
