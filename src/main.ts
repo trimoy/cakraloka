@@ -34,10 +34,13 @@ import {
   createGhibliBackdrop,
   createLanternValleyRealm,
   createOrbitCakraWorld,
+  createPulauUtamaEstate,
   createStarPocketRealm,
   PortalRegistry,
+  PULAU_UTAMA_SPOTS,
   type InternalRealmScene,
   type PickAction,
+  type PulauUtamaSpotId,
   type RealmPickAction,
 } from '@/world';
 import {
@@ -127,9 +130,20 @@ function bootstrap(): void {
   mainWorldGroup.name = 'Layer1_Cakraloka';
   const sky = createSkySystem();
   const backdrop = createGhibliBackdrop();
-  const world = createOrbitCakraWorld();
-  mainWorldGroup.add(sky.group, backdrop.group, world.group);
+  const world = createOrbitCakraWorld({
+    includeCore: false,
+    includeBridges: false,
+    includeSatellites: false,
+  });
+  const estate = createPulauUtamaEstate();
+  mainWorldGroup.add(sky.group, backdrop.group, estate.group, world.group);
   scene.add(mainWorldGroup);
+  mainWorldGroup.updateMatrixWorld(true);
+
+  const estateWallBoxes = estate.cameraColliders.map((obj) =>
+    new THREE.Box3().setFromObject(obj),
+  );
+  const mainPickables: THREE.Object3D[] = [...estate.pickables, ...world.pickables];
 
   let activeRealm: InternalRealmScene | null = null;
   let activeLocation: ActiveWorldLocation = { layer: 'main-world' };
@@ -140,6 +154,7 @@ function bootstrap(): void {
   const portalRegistry = new PortalRegistry();
   const workspaceStore = new WorkspaceStore();
   const cameraRig = new CameraRig(canvas, world.cameraPresets.overview);
+  cameraRig.setCollisionBoxes(estateWallBoxes);
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduceMotion = reducedMotionQuery.matches;
@@ -165,8 +180,12 @@ function bootstrap(): void {
   const characterController = new CharacterController((arrivalPose) => {
     avatarRig.setPose(arrivalPose);
   });
+  const defaultMainSpot = PULAU_UTAMA_SPOTS[0]!;
+  characterController.setWallBoxes(estateWallBoxes);
+  characterController.setMainSpawn(defaultMainSpot);
   characterController.setLayerSpawn('main-world');
   avatarRig.group.position.copy(characterController.position);
+  avatarRig.group.rotation.y = characterController.yaw;
 
   const applyDimension = (nextId: DimensionId): void => {
     activeDimensionId = nextId;
@@ -189,6 +208,11 @@ function bootstrap(): void {
     }
 
     world.setOutlinesEnabled(config.outlinesEnabled);
+    estate.group.traverse((node) => {
+      if (node.userData.isAnimeOutline) {
+        node.visible = config.outlinesEnabled;
+      }
+    });
     activeRealm?.setOutlinesEnabled(config.outlinesEnabled);
     avatarRig.setOutlinesEnabled(config.outlinesEnabled);
     backdrop.setQualityDensity(config.cloudDensity, config.moteDensity);
@@ -222,9 +246,15 @@ function bootstrap(): void {
     mainWorldGroup.visible = true;
     activeLocation = { layer: 'main-world' };
     characterController.setLayerSpawn('main-world');
+    avatarRig.group.position.copy(characterController.position);
+    avatarRig.group.rotation.y = characterController.yaw;
     avatarRig.setPose('idle');
+    followCam = false;
+    cameraRig.setCollisionBoxes(estateWallBoxes);
     cameraRig.resetFollowAnchor();
     hud?.setWorldLocation(activeLocation);
+    hud?.setActiveSpot(defaultMainSpot.id);
+    hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
     cameraRig.flyTo(world.cameraPresets.overview, reduceMotion ? 0 : 750, reduceMotion);
     syncAtmosphereImmediate();
   };
@@ -259,6 +289,7 @@ function bootstrap(): void {
 
     characterController.setLayerSpawn('branch-world');
     avatarRig.setPose('idle');
+    cameraRig.setCollisionBoxes([]);
     cameraRig.resetFollowAnchor();
 
     fog.color.copy(realm.fogColor);
@@ -310,6 +341,7 @@ function bootstrap(): void {
 
     characterController.setLayerSpawn('rift-realm');
     avatarRig.setPose('idle');
+    cameraRig.setCollisionBoxes([]);
     cameraRig.resetFollowAnchor();
 
     fog.color.copy(realm.fogColor);
@@ -328,15 +360,71 @@ function bootstrap(): void {
     cameraRig.flyTo(realm.defaultCamera, reduceMotion ? 0 : 650, true);
   };
 
+  const goToSpot = (spotId: PulauUtamaSpotId): void => {
+    if (activeLocation.layer !== 'main-world') {
+      enterMainWorld(true);
+    }
+    const spot = PULAU_UTAMA_SPOTS.find((item) => item.id === spotId);
+    if (!spot) return;
+
+    audio.playIslandChime();
+    followCam = false;
+    characterController.teleportToSpot(spot, true);
+    avatarRig.group.position.copy(characterController.position);
+    avatarRig.group.rotation.y = characterController.yaw;
+    cameraRig.resetFollowAnchor();
+    cameraRig.flyTo(spot.cameraPreset, 860, reduceMotion);
+    hud?.setActiveFocus('inti-cakra', false);
+    hud?.setActiveSpot(spotId);
+    hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
+  };
+
+  const toggleDoors = (): void => {
+    audio.playUiTap();
+    const isOpen = estate.toggleFrontDoors();
+    hud?.setDoorsOpen(isOpen);
+  };
+
+  const ringBell = (): void => {
+    estate.ringBell();
+    audio.playSanctuaryBell(false);
+  };
+
   const openMirrorView = (): void => {
     if (activeLocation.layer !== 'main-world') {
       enterMainWorld(true);
     }
     audio.playIslandChime();
     followCam = false;
-    characterController.snapToMirror(reduceMotion);
-    cameraRig.flyTo(world.cameraPresets.mirror, 880, reduceMotion);
-    hud?.setActiveFocus('pulau-santai-jurnal', false);
+    // Frame avatar right in front of the bedroom standing Cakra mirror (Lantai 2)
+    characterController.teleportToSpot(
+      {
+        id: 'kamar-lt2',
+        label: 'Kamar & Cermin',
+        floorLabel: 'Lantai 2',
+        spawnPos: [-4.15, 4.8, -3.2],
+        spawnYaw: -Math.PI * 0.42,
+        cameraPreset: {
+          position: [-5.9, 6.2, -2.55],
+          target: [-3.85, 5.75, -2.95],
+        },
+        arrivalPose: 'idle',
+      },
+      true,
+    );
+    avatarRig.group.position.copy(characterController.position);
+    avatarRig.group.rotation.y = characterController.yaw;
+    cameraRig.resetFollowAnchor();
+    cameraRig.flyTo(
+      {
+        position: [-5.9, 6.2, -2.55],
+        target: [-3.85, 5.75, -2.95],
+      },
+      880,
+      reduceMotion,
+    );
+    hud?.setActiveFocus('inti-cakra', false);
+    hud?.setActiveSpot('kamar-lt2');
     hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
   };
 
@@ -346,13 +434,13 @@ function bootstrap(): void {
       return;
     }
     audio.playIslandChime();
-    const preset = world.cameraPresets[target];
+    const preset =
+      target === 'overview'
+        ? world.cameraPresets.overview
+        : world.cameraPresets['inti-cakra'];
     cameraRig.flyTo(preset, 920, reduceMotion);
     hud?.setActiveFocus(target, target !== 'overview');
-
-    if (target !== 'overview') {
-      characterController.walkToIsland(target);
-    }
+    hud?.setActiveSpot(target === 'overview' ? null : 'halaman-depan');
   };
 
   const openWorkspace = (tab?: WorkspaceTabId): void => {
@@ -430,7 +518,7 @@ function bootstrap(): void {
         const p = characterController.position;
         cameraRig.flyTo(
           {
-            position: [p.x + 5.5, p.y + 4.4, p.z + 6.5],
+            position: [p.x + 3.2, p.y + 2.35, p.z + 4.0],
             target: [p.x, p.y + 1.35, p.z],
           },
           680,
@@ -440,6 +528,9 @@ function bootstrap(): void {
       hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
     },
     onOpenWorkspace: openWorkspace,
+    onGoToSpot: goToSpot,
+    onToggleDoors: toggleDoors,
+    onRingBell: ringBell,
   });
 
   // Cloud Sync (optional lazy Firebase Auth + Firestore) & Dual-Mode Workspace Overlay
@@ -525,6 +616,7 @@ function bootstrap(): void {
   );
   hud.updateAudio(audio.getState());
   hud.updateAvatarStatus(avatarRig.getStatus(), followCam);
+  hud.setActiveSpot(defaultMainSpot.id);
 
   // Unified 3D Raycasting across Lapis 1 (Islands, Mirror, Portals), Lapis 2 (Rifts), & Lapis 3 (Exit Rift)
   const raycaster = new THREE.Raycaster();
@@ -550,7 +642,7 @@ function bootstrap(): void {
     raycaster.setFromCamera(pointerNdc, cameraRig.camera);
 
     if (activeLocation.layer === 'main-world') {
-      const hits = raycaster.intersectObjects(world.pickables, false);
+      const hits = raycaster.intersectObjects(mainPickables, false);
       const action = hits[0]?.object.userData.pickAction as PickAction | undefined;
       if (!action) return;
 
@@ -564,6 +656,29 @@ function bootstrap(): void {
       } else if (action.kind === 'open-mirror') {
         openMirrorView();
         hud?.openMirrorPanel();
+      } else if (action.kind === 'toggle-doors') {
+        toggleDoors();
+      } else if (action.kind === 'ring-bell') {
+        ringBell();
+      } else if (action.kind === 'use-telescope') {
+        audio.playUiTap();
+        followCam = false;
+        cameraRig.resetFollowAnchor();
+        cameraRig.flyTo(estate.getTelescopeCameraPreset(), 720, reduceMotion);
+        hud?.setActiveSpot('menara-lonceng');
+        hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
+      } else if (action.kind === 'open-workspace') {
+        const validTabs: readonly WorkspaceTabId[] = [
+          'belajar',
+          'jurnal',
+          'habit',
+          'galeri',
+          'cloud',
+        ];
+        const tab = validTabs.includes(action.tab as WorkspaceTabId)
+          ? (action.tab as WorkspaceTabId)
+          : 'belajar';
+        openWorkspace(tab);
       }
       return;
     }
@@ -624,6 +739,13 @@ function bootstrap(): void {
     sky.update(atmosphere, elapsedSeconds, pixelRatio);
     backdrop.update(atmosphere, elapsedSeconds, pixelRatio, reduceMotion);
     world.update(atmosphere, elapsedSeconds, reduceMotion);
+    estate.update(
+      atmosphere,
+      elapsedSeconds,
+      characterController.position,
+      reduceMotion,
+      () => audio.playSanctuaryBell(true),
+    );
     audio.setEnvironment(atmosphere.phase, 'main-world');
 
     const hudKey = `${atmosphere.clockText}-${atmosphere.phase}-${timeMode}-${atmosphere.lunar.label}-${activeDimensionId}`;
@@ -687,7 +809,11 @@ function bootstrap(): void {
       cameraRig.followAvatar(characterController.position, dt);
     }
     cameraRig.update(nowMs);
+    if (activeLocation.layer === 'main-world' && followCam) {
+      cameraRig.applyCollision();
+    }
     renderer.render(scene, cameraRig.camera);
+    cameraRig.restoreCollision();
 
     const sampled = qualityController.tick(nowMs, false);
     if (sampled) {
@@ -715,6 +841,7 @@ function bootstrap(): void {
     cameraRig.dispose();
     sky.dispose();
     backdrop.dispose();
+    estate.dispose();
     world.dispose();
     renderer.dispose();
   });

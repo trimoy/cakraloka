@@ -1,6 +1,7 @@
 export * from './backdrop';
 export * from './orbitCakra';
 export * from './portalRegistry';
+export * from './pulauUtama';
 export * from './realms';
 
 export type OrbitIslandId =
@@ -87,14 +88,14 @@ export const WORLD_COSMOLOGY: readonly CosmologyLayerInfo[] = [
 export const ORBIT_ISLANDS: readonly OrbitIsland[] = [
   {
     id: 'inti-cakra',
-    shortLabel: 'Inti Cakra',
-    name: 'Pulau Tengah — Inti Cakra',
+    shortLabel: 'Rumahku',
+    name: 'Pulau Utama — Rumahku',
     role: 'core',
     directionLabel: 'Pusat Orbit',
     orbitAngleDeg: null,
     access: 'Publik & Pemilik',
     summary:
-      'Pelataran kompas melingkar, Monumen Inti Portal, siklus waktu & fase bulan nyata, serta 4 Jembatan Cahaya.',
+      'Rumah 3 lantai bergaya anime modern: Genkan, Tatami, Onsen Mini, Sayap Kaca, Kamar & Sudut PC, Balkon Bonsai, Menara Lonceng 360°, Kolam A4, air terjun, dan Alun-Alun Cakra. Jembatan Cahaya menyusul.',
     targetPhase: 'Fase 1',
   },
   {

@@ -344,6 +344,7 @@ export function createStylizedAnimeAvatar(
     accessoryGroups.star.visible = appearance.accessory === 'star';
     accessoryGroups.ribbon.visible = appearance.accessory === 'ribbon';
     accessoryGroups.hat.visible = appearance.accessory === 'hat';
+    ahoge.visible = appearance.accessory !== 'hat';
   };
   applyAppearance(initial);
 

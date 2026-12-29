@@ -43,7 +43,11 @@ export type PickAction =
   | { kind: 'island'; islandId: OrbitIslandId }
   | { kind: 'portal-branch'; branchId: string }
   | { kind: 'open-map' }
-  | { kind: 'open-mirror' };
+  | { kind: 'open-mirror' }
+  | { kind: 'toggle-doors' }
+  | { kind: 'ring-bell' }
+  | { kind: 'use-telescope' }
+  | { kind: 'open-workspace'; tab: string };
 
 export interface OrbitCakraWorld {
   group: THREE.Group;
@@ -75,7 +79,7 @@ interface BridgeOrb {
   offset: number;
 }
 
-const SATELLITE_DISTANCE = 27.5;
+const DEFAULT_SATELLITE_DISTANCE = 27.5;
 
 /**
  * Generates crisp miniature 2D anime landscape canvases for Pulau Galeri Karya frames.
@@ -212,7 +216,24 @@ function createGalleryArtworkTexture(
   return texture;
 }
 
-export function createOrbitCakraWorld(): OrbitCakraWorld {
+export interface OrbitCakraWorldOptions {
+  /** Build the V1.0 Inti Cakra core island (false when Pulau Utama Estate replaces it). */
+  includeCore?: boolean;
+  /** Build the 4 Light Bridges (deferred while Pulau Utama is being finished). */
+  includeBridges?: boolean;
+  /** Build the 4 satellite islands (deferred while Pulau Utama is being finished). */
+  includeSatellites?: boolean;
+  /** Distance from origin to each satellite island. */
+  satelliteDistance?: number;
+}
+
+export function createOrbitCakraWorld(
+  options: OrbitCakraWorldOptions = {},
+): OrbitCakraWorld {
+  const includeCore = options.includeCore ?? true;
+  const includeBridges = options.includeBridges ?? true;
+  const includeSatellites = options.includeSatellites ?? true;
+  const SATELLITE_DISTANCE = options.satelliteDistance ?? DEFAULT_SATELLITE_DISTANCE;
   const group = new THREE.Group();
   group.name = 'OrbitCakraWorld';
 
@@ -670,7 +691,28 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
   });
 
   registerPickAction(coreIsland, { kind: 'island', islandId: 'inti-cakra' });
-  group.add(coreIsland);
+  if (includeCore) {
+    group.add(coreIsland);
+  } else {
+    // Core is replaced by Pulau Utama Estate: drop its meshes from picking
+    const dropped = new Set<THREE.Object3D>();
+    coreIsland.traverse((node) => dropped.add(node));
+    for (let i = pickables.length - 1; i >= 0; i--) {
+      if (dropped.has(pickables[i]!)) pickables.splice(i, 1);
+    }
+  }
+
+  const addSatelliteGroup = (sat: THREE.Group): void => {
+    if (includeSatellites) {
+      group.add(sat);
+    } else {
+      const dropped = new Set<THREE.Object3D>();
+      sat.traverse((node) => dropped.add(node));
+      for (let i = pickables.length - 1; i >= 0; i--) {
+        if (dropped.has(pickables[i]!)) pickables.splice(i, 1);
+      }
+    }
+  };
 
   // =========================================================================
   // 2. FOUR LIGHT BRIDGES (Jembatan Cahaya connecting Core -> 4 Satellites)
@@ -680,6 +722,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
     endY: number,
     index: number,
   ): void => {
+    if (!includeBridges) return;
     const startRadius = 9.0;
     const endRadius = SATELLITE_DISTANCE - 5.5;
     const start = new THREE.Vector3(
@@ -897,7 +940,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
     speed: 0.65,
     phase: 0.4,
   });
-  group.add(studyIsland);
+  addSatelliteGroup(studyIsland);
   createLightBridge(0, 1.0, 0);
 
   // =========================================================================
@@ -1035,7 +1078,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
     speed: 0.62,
     phase: 1.9,
   });
-  group.add(relaxIsland);
+  addSatelliteGroup(relaxIsland);
   createLightBridge(Math.PI / 2, 0.7, 1);
 
   // =========================================================================
@@ -1152,7 +1195,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
     speed: 0.68,
     phase: 3.4,
   });
-  group.add(galleryIsland);
+  addSatelliteGroup(galleryIsland);
   createLightBridge(Math.PI, 0.9, 2);
 
   // =========================================================================
@@ -1276,25 +1319,23 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
     speed: 0.64,
     phase: 4.8,
   });
-  group.add(portalIsland);
+  addSatelliteGroup(portalIsland);
   createLightBridge((Math.PI * 3) / 2, 1.1, 3);
 
   // =========================================================================
   // Camera Framing Presets (Overview + 5 Islands)
   // =========================================================================
   const cameraPresets: Record<'overview' | 'mirror' | OrbitIslandId, CameraPreset> = {
-    overview: {
-      position: [38, 25, 42],
-      target: [0, 1.2, 0],
-    },
+    overview: includeCore
+      ? { position: [38, 25, 42], target: [0, 1.2, 0] }
+      : { position: [30, 23, 46], target: [0, 2.4, -1] },
     mirror: {
       position: [26.2, 2.85, 3.7],
       target: [28.75, 2.1, -0.55],
     },
-    'inti-cakra': {
-      position: [13.5, 8.2, 14.5],
-      target: [0, 2.4, 0],
-    },
+    'inti-cakra': includeCore
+      ? { position: [13.5, 8.2, 14.5], target: [0, 2.4, 0] }
+      : { position: [14.5, 11.2, 26.5], target: [-0.5, 3.8, -1.5] },
     'pulau-belajar': {
       position: [8.8, 7.2, -16.2],
       target: [0, 2.3, -SATELLITE_DISTANCE],

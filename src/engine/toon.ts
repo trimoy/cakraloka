@@ -46,6 +46,8 @@ export interface AnimeToonOptions {
   side?: THREE.Side;
   transparent?: boolean;
   opacity?: number;
+  map?: THREE.Texture;
+  depthWrite?: boolean;
 }
 
 export function createAnimeToonMaterial(
@@ -59,6 +61,8 @@ export function createAnimeToonMaterial(
     side: options.side ?? THREE.FrontSide,
     transparent: options.transparent ?? false,
     opacity: options.opacity ?? 1,
+    map: options.map ?? null,
+    depthWrite: options.depthWrite ?? !options.transparent,
   });
 }
 
