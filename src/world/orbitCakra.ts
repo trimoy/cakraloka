@@ -42,12 +42,13 @@ const PORTAL_FRAGMENT_SHADER = /* glsl */ `
 export type PickAction =
   | { kind: 'island'; islandId: OrbitIslandId }
   | { kind: 'portal-branch'; branchId: string }
-  | { kind: 'open-map' };
+  | { kind: 'open-map' }
+  | { kind: 'open-mirror' };
 
 export interface OrbitCakraWorld {
   group: THREE.Group;
   pickables: THREE.Object3D[];
-  cameraPresets: Record<'overview' | OrbitIslandId, CameraPreset>;
+  cameraPresets: Record<'overview' | 'mirror' | OrbitIslandId, CameraPreset>;
   setOutlinesEnabled: (enabled: boolean) => void;
   update: (
     atmosphere: AtmosphereState,
@@ -948,6 +949,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
   mirrorFrame.scale.set(0.75, 1.28, 1);
   mirrorFrame.castShadow = true;
   addAnimeOutline(mirrorFrame, 1.05);
+  setDirectPickAction(mirrorFrame, { kind: 'open-mirror' });
   relaxIsland.add(mirrorFrame);
 
   const mirrorPaneGeo = new THREE.CircleGeometry(1.12, 24);
@@ -955,6 +957,7 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
   mirrorPane.position.copy(mirrorFrame.position);
   mirrorPane.rotation.copy(mirrorFrame.rotation);
   mirrorPane.scale.set(0.75, 1.28, 1);
+  setDirectPickAction(mirrorPane, { kind: 'open-mirror' });
   relaxIsland.add(mirrorPane);
 
   // Cozy Wooden Tea Table with Teapot + 2 Teacups + Bench
@@ -1279,10 +1282,14 @@ export function createOrbitCakraWorld(): OrbitCakraWorld {
   // =========================================================================
   // Camera Framing Presets (Overview + 5 Islands)
   // =========================================================================
-  const cameraPresets: Record<'overview' | OrbitIslandId, CameraPreset> = {
+  const cameraPresets: Record<'overview' | 'mirror' | OrbitIslandId, CameraPreset> = {
     overview: {
       position: [38, 25, 42],
       target: [0, 1.2, 0],
+    },
+    mirror: {
+      position: [26.2, 2.85, 3.7],
+      target: [28.75, 2.1, -0.55],
     },
     'inti-cakra': {
       position: [13.5, 8.2, 14.5],

@@ -10,6 +10,15 @@ import {
   type TimePhase,
 } from '@/engine';
 import {
+  ACCENT_SWATCHES,
+  HAIR_SWATCHES,
+  OUTFIT_SWATCHES,
+  type AvatarAppearance,
+  type AvatarPose,
+  type AvatarStatusEvent,
+  type HeadAccessory,
+} from '@/character';
+import {
   ORBIT_ISLANDS,
   type BranchWorldNode,
   type NewBranchInput,
@@ -45,6 +54,13 @@ export interface HudCallbacks {
   onSetMusicVolume: (val: number) => void;
   onSetAmbienceVolume: (val: number) => void;
   onSetSfxVolume: (val: number) => void;
+  onOpenMirrorView: () => void;
+  onUpdateAppearance: (patch: Partial<AvatarAppearance>) => void;
+  onSetPose: (pose: AvatarPose) => void;
+  onUploadVrm: (file: File) => void;
+  onRemoveVrm: () => void;
+  onResetAvatarStyle: () => void;
+  onToggleFollowCam: () => void;
 }
 
 export interface CakralokaHud {
@@ -54,13 +70,15 @@ export interface CakralokaHud {
   updateAtmosphere: (atmosphere: AtmosphereState, timeMode: TimeMode) => void;
   updateQuality: (config: QualityConfig, preset: QualityPreset, fps: number) => void;
   updateAudio: (state: AudioState) => void;
+  updateAvatarStatus: (status: AvatarStatusEvent, followCam: boolean) => void;
   openMapPanel: () => void;
+  openMirrorPanel: () => void;
   closePanels: () => void;
   triggerWarpFlash: (tone: 'portal' | 'rift', reduceMotion: boolean) => void;
   dispose: () => void;
 }
 
-type PanelId = 'map' | 'audio' | 'sky' | 'quality';
+type PanelId = 'map' | 'mirror' | 'audio' | 'sky' | 'quality';
 
 const QUALITY_OPTIONS: ReadonlyArray<{ id: QualityPreset; label: string }> = [
   { id: 'auto', label: 'Otomatis' },
@@ -73,6 +91,20 @@ const AUDIO_PRESETS: ReadonlyArray<{ id: AudioPresetId; label: string }> = [
   { id: 'santai', label: 'Santai' },
   { id: 'fokus', label: 'Fokus Belajar' },
   { id: 'hening', label: 'Hening' },
+];
+
+const POSE_OPTIONS: ReadonlyArray<{ id: AvatarPose; label: string }> = [
+  { id: 'idle', label: 'Berdiri' },
+  { id: 'sit-study', label: 'Duduk Belajar' },
+  { id: 'relax', label: 'Santai' },
+  { id: 'wave', label: 'Melambai' },
+];
+
+const ACCESSORY_OPTIONS: ReadonlyArray<{ id: HeadAccessory; label: string }> = [
+  { id: 'star', label: 'Bintang' },
+  { id: 'ribbon', label: 'Pita' },
+  { id: 'hat', label: 'Baret' },
+  { id: 'none', label: 'Polos' },
 ];
 
 const TIME_PHASES: readonly TimePhase[] = ['fajar', 'siang', 'senja', 'malam'];
@@ -94,7 +126,6 @@ export function createCakralokaHud(
   let addFormOpen = false;
   let warpTimeout: number | null = null;
 
-  // Cinematic Warp Overlay (Portal / Rift flash)
   const warpOverlay = document.createElement('div');
   warpOverlay.className = 'hud-warp-overlay';
   warpOverlay.setAttribute('aria-hidden', 'true');
@@ -145,14 +176,15 @@ export function createCakralokaHud(
     return btn;
   };
 
-  const mapBtn = makeActionBtn('Peta 3 Lapis', 'Buka peta hierarki 3 lapis dunia', 'panel-map');
+  const mapBtn = makeActionBtn('Peta', 'Buka peta hierarki 3 lapis dunia', 'panel-map');
+  const mirrorBtn = makeActionBtn('Cermin', 'Buka Cermin Kustomisasi karakter dan VRM', 'panel-mirror');
   const audioBtn = makeActionBtn('Audio', 'Buka mixer Web Audio adaptif', 'panel-audio');
   const skyBtn = makeActionBtn('Langit', 'Pengaturan langit dan waktu', 'panel-sky');
   const qualityBtn = makeActionBtn('Grafis', 'Pengaturan kualitas grafis', 'panel-quality');
   const cleanBtn = makeActionBtn('Bersih', 'Sembunyikan antarmuka untuk tampilan penuh');
   cleanBtn.setAttribute('aria-pressed', 'false');
 
-  actions.append(mapBtn, audioBtn, skyBtn, qualityBtn, cleanBtn);
+  actions.append(mapBtn, mirrorBtn, audioBtn, skyBtn, qualityBtn, cleanBtn);
   topBar.append(brandPill, actions);
 
   const restoreBtn = document.createElement('button');
@@ -168,10 +200,10 @@ export function createCakralokaHud(
   const panelStack = document.createElement('div');
   panelStack.className = 'hud-panel-stack';
 
-  // Panel 1: Interactive 3-Layer Hierarchy Map (Peta Hierarki Cakra)
+  // Panel 1: Interactive 3-Layer Hierarchy Map
   const mapPanel = document.createElement('section');
   mapPanel.id = 'panel-map';
-  mapPanel.className = 'hud-glass hud-panel hud-panel--map';
+  mapPanel.className = 'hud-glass hud-panel hud-panel--scroll';
   mapPanel.hidden = true;
   mapPanel.setAttribute('aria-label', 'Peta Hierarki 3 Lapis Dunia Cakraloka');
 
@@ -196,7 +228,6 @@ export function createCakralokaHud(
   const mapTreeContainer = document.createElement('div');
   mapTreeContainer.className = 'hud-map-tree';
 
-  // Collapsible Quick-Add Hybrid Portal / Rift Form
   const addForm = document.createElement('form');
   addForm.className = 'hud-add-form';
   addForm.hidden = true;
@@ -320,7 +351,205 @@ export function createCakralokaHud(
 
   mapPanel.append(mapHeader, addForm, mapTreeContainer);
 
-  // Panel 2: Adaptive Web Audio Mixer
+  // Panel 2: Cermin Kustomisasi (Avatar Bawaan & VRoid .vrm Upload)
+  const mirrorPanel = document.createElement('section');
+  mirrorPanel.id = 'panel-mirror';
+  mirrorPanel.className = 'hud-glass hud-panel hud-panel--scroll';
+  mirrorPanel.hidden = true;
+  mirrorPanel.setAttribute('aria-label', 'Cermin Kustomisasi Karakter 3D Anime');
+
+  const mirrorHead = document.createElement('div');
+  mirrorHead.className = 'hud-panel-head';
+
+  const mirrorTitleWrap = document.createElement('div');
+  const mirrorTitle = document.createElement('h2');
+  mirrorTitle.className = 'hud-panel-title';
+  mirrorTitle.textContent = 'Cermin Kustomisasi';
+  const mirrorSub = document.createElement('p');
+  mirrorSub.className = 'hud-panel-meta';
+  mirrorSub.textContent = 'Avatar Anime Bawaan & VRoid .vrm';
+  mirrorTitleWrap.append(mirrorTitle, mirrorSub);
+
+  const mirrorZoomBtn = document.createElement('button');
+  mirrorZoomBtn.type = 'button';
+  mirrorZoomBtn.className = 'hud-chip';
+  mirrorZoomBtn.textContent = 'Dekati Cermin';
+  mirrorZoomBtn.addEventListener('click', () => callbacks.onOpenMirrorView());
+  mirrorHead.append(mirrorTitleWrap, mirrorZoomBtn);
+
+  // Avatar Mode & VRM Upload Section
+  const modeRow = document.createElement('div');
+  modeRow.className = 'hud-chip-grid';
+
+  const defaultModeBtn = document.createElement('button');
+  defaultModeBtn.type = 'button';
+  defaultModeBtn.className = 'hud-chip';
+  defaultModeBtn.textContent = 'Avatar Bawaan';
+  defaultModeBtn.addEventListener('click', () =>
+    callbacks.onUpdateAppearance({ mode: 'default-stylized' }),
+  );
+
+  const vrmModeBtn = document.createElement('button');
+  vrmModeBtn.type = 'button';
+  vrmModeBtn.className = 'hud-chip';
+  vrmModeBtn.textContent = 'Model .vrm';
+  vrmModeBtn.hidden = true;
+  vrmModeBtn.addEventListener('click', () =>
+    callbacks.onUpdateAppearance({ mode: 'vrm' }),
+  );
+
+  const vrmInput = document.createElement('input');
+  vrmInput.type = 'file';
+  vrmInput.accept = '.vrm';
+  vrmInput.hidden = true;
+  vrmInput.addEventListener('change', () => {
+    const file = vrmInput.files?.[0];
+    if (file) {
+      callbacks.onUploadVrm(file);
+      vrmInput.value = '';
+    }
+  });
+
+  const uploadVrmBtn = document.createElement('button');
+  uploadVrmBtn.type = 'button';
+  uploadVrmBtn.className = 'hud-chip hud-chip--primary';
+  uploadVrmBtn.textContent = 'Unggah .vrm';
+  uploadVrmBtn.addEventListener('click', () => vrmInput.click());
+
+  const removeVrmBtn = document.createElement('button');
+  removeVrmBtn.type = 'button';
+  removeVrmBtn.className = 'hud-chip';
+  removeVrmBtn.textContent = 'Hapus VRM';
+  removeVrmBtn.hidden = true;
+  removeVrmBtn.addEventListener('click', () => callbacks.onRemoveVrm());
+
+  modeRow.append(defaultModeBtn, vrmModeBtn, uploadVrmBtn, removeVrmBtn, vrmInput);
+
+  const mirrorStatus = document.createElement('p');
+  mirrorStatus.className = 'hud-panel-footnote';
+  mirrorStatus.hidden = true;
+
+  // Pose & Follow-Cam controls
+  const poseSection = document.createElement('div');
+  poseSection.className = 'hud-mirror-section';
+  const poseLabel = document.createElement('span');
+  poseLabel.className = 'hud-mini-label';
+  poseLabel.textContent = 'Pose & Kamera Karakter';
+  const poseRow = document.createElement('div');
+  poseRow.className = 'hud-chip-grid';
+
+  const poseChips = new Map<AvatarPose, HTMLButtonElement>();
+  for (const p of POSE_OPTIONS) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'hud-chip';
+    chip.textContent = p.label;
+    chip.addEventListener('click', () => callbacks.onSetPose(p.id));
+    poseChips.set(p.id, chip);
+    poseRow.append(chip);
+  }
+
+  const followCamBtn = document.createElement('button');
+  followCamBtn.type = 'button';
+  followCamBtn.className = 'hud-chip';
+  followCamBtn.textContent = 'Ikuti Karakter';
+  followCamBtn.addEventListener('click', () => callbacks.onToggleFollowCam());
+  poseRow.append(followCamBtn);
+  poseSection.append(poseLabel, poseRow);
+
+  // Stylized Default Avatar Appearance Customizer
+  const styleSection = document.createElement('div');
+  styleSection.className = 'hud-mirror-style-wrap';
+
+  const accLabel = document.createElement('span');
+  accLabel.className = 'hud-mini-label';
+  accLabel.textContent = 'Aksesori Kepala';
+  const accRow = document.createElement('div');
+  accRow.className = 'hud-chip-grid';
+  const accChips = new Map<HeadAccessory, HTMLButtonElement>();
+  for (const acc of ACCESSORY_OPTIONS) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'hud-chip';
+    chip.textContent = acc.label;
+    chip.addEventListener('click', () =>
+      callbacks.onUpdateAppearance({ accessory: acc.id }),
+    );
+    accChips.set(acc.id, chip);
+    accRow.append(chip);
+  }
+
+  const makeSwatchGroup = (
+    title: string,
+    swatches: ReadonlyArray<{ label: string; color: string }>,
+    onPick: (hex: string) => void,
+  ): { wrap: HTMLDivElement; buttons: Map<string, HTMLButtonElement> } => {
+    const wrap = document.createElement('div');
+    wrap.className = 'hud-mirror-section';
+    const lbl = document.createElement('span');
+    lbl.className = 'hud-mini-label';
+    lbl.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'hud-swatch-row';
+    const buttons = new Map<string, HTMLButtonElement>();
+    for (const s of swatches) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hud-swatch';
+      btn.style.backgroundColor = s.color;
+      btn.title = s.label;
+      btn.setAttribute('aria-label', `${title}: ${s.label}`);
+      btn.addEventListener('click', () => onPick(s.color));
+      buttons.set(s.color.toLowerCase(), btn);
+      row.append(btn);
+    }
+    wrap.append(lbl, row);
+    return { wrap, buttons };
+  };
+
+  const hairSwatches = makeSwatchGroup('Warna Rambut', HAIR_SWATCHES, (color) =>
+    callbacks.onUpdateAppearance({ hairColor: color }),
+  );
+  const outfitSwatches = makeSwatchGroup('Warna Busana', OUTFIT_SWATCHES, (color) =>
+    callbacks.onUpdateAppearance({ outfitColor: color }),
+  );
+  const accentSwatches = makeSwatchGroup('Syal & Aura', ACCENT_SWATCHES, (color) =>
+    callbacks.onUpdateAppearance({ accentColor: color }),
+  );
+
+  const resetStyleBtn = document.createElement('button');
+  resetStyleBtn.type = 'button';
+  resetStyleBtn.className = 'hud-chip hud-mt-sm';
+  resetStyleBtn.textContent = 'Reset Gaya Bawaan';
+  resetStyleBtn.addEventListener('click', () => callbacks.onResetAvatarStyle());
+
+  const accWrap = document.createElement('div');
+  accWrap.className = 'hud-mirror-section';
+  accWrap.append(accLabel, accRow);
+
+  styleSection.append(
+    accWrap,
+    hairSwatches.wrap,
+    outfitSwatches.wrap,
+    accentSwatches.wrap,
+    resetStyleBtn,
+  );
+
+  const mirrorHint = document.createElement('p');
+  mirrorHint.className = 'hud-panel-footnote';
+  mirrorHint.textContent =
+    'Gunakan WASD / tombol panah (PC) atau klik pulau di dock bawah agar karakter berjalan melintasi Jembatan Cahaya.';
+
+  mirrorPanel.append(
+    mirrorHead,
+    modeRow,
+    mirrorStatus,
+    poseSection,
+    styleSection,
+    mirrorHint,
+  );
+
+  // Panel 3: Adaptive Web Audio Mixer
   const audioPanel = document.createElement('section');
   audioPanel.id = 'panel-audio';
   audioPanel.className = 'hud-glass hud-panel';
@@ -407,7 +636,7 @@ export function createCakralokaHud(
     audioNote,
   );
 
-  // Panel 3: Sky & Real-Time Clock Control
+  // Panel 4: Sky & Real-Time Clock Control
   const skyPanel = document.createElement('section');
   skyPanel.id = 'panel-sky';
   skyPanel.className = 'hud-glass hud-panel';
@@ -485,7 +714,7 @@ export function createCakralokaHud(
 
   skyPanel.append(skyTitle, skyMeta, phaseRow, sliderWrap, lunarDetail);
 
-  // Panel 4: Adaptive Quality Control
+  // Panel 5: Adaptive Quality Control
   const qualityPanel = document.createElement('section');
   qualityPanel.id = 'panel-quality';
   qualityPanel.className = 'hud-glass hud-panel';
@@ -520,7 +749,7 @@ export function createCakralokaHud(
     'Mode Otomatis menyesuaikan resolusi, bayangan, outline anime, dan kepadatan awan secara dinamis.';
 
   qualityPanel.append(qualityTitle, qualityReadout, qualityRow, qualityNote);
-  panelStack.append(mapPanel, audioPanel, skyPanel, qualityPanel);
+  panelStack.append(mapPanel, mirrorPanel, audioPanel, skyPanel, qualityPanel);
 
   // -------------------------------------------------------------------------
   // Bottom Area: Contextual Island/Realm Info Card + Dynamic Layer Dock
@@ -570,7 +799,7 @@ export function createCakralokaHud(
   const hint = document.createElement('p');
   hint.className = 'hud-hint';
   hint.textContent =
-    'Geser untuk orbit 360° • Klik pulau atau gerbang portal untuk berinteraksi';
+    'Geser untuk orbit • WASD untuk berjalan • Klik pulau, Cermin, atau Portal';
 
   bottomArea.append(islandCard, dock, hint);
   mount.replaceChildren(warpOverlay, topBar, panelStack, bottomArea, restoreBtn);
@@ -642,7 +871,7 @@ export function createCakralokaHud(
         dock.append(btn);
       }
       hint.textContent =
-        'Geser untuk orbit 360° • Klik pulau atau gerbang portal di Dermaga Barat';
+        'Geser untuk orbit • WASD untuk jalan • Klik pulau, Cermin, atau Gerbang Portal';
       return;
     }
 
@@ -678,11 +907,10 @@ export function createCakralokaHud(
 
       dock.append(backBtn, panBtn, riftCamBtn, enterRiftBtn);
       hint.textContent =
-        'Klik Retakan Portal ungu di ujung dermaga untuk menembus Dunia Mini (Lapis 3)';
+        'Berjalan di dermaga dengan WASD atau klik Retakan Portal ungu di ujung dermaga';
       return;
     }
 
-    // Layer 3: Rift Pocket Realm dock
     const backBranchBtn = document.createElement('button');
     backBranchBtn.type = 'button';
     backBranchBtn.className = 'hud-dock-btn';
@@ -718,7 +946,6 @@ export function createCakralokaHud(
   const renderMapTree = (): void => {
     mapTreeContainer.replaceChildren();
 
-    // Update parent dropdown options in Add Form
     formParentSelect.replaceChildren();
     for (const branch of currentBranches) {
       const opt = document.createElement('option');
@@ -727,7 +954,6 @@ export function createCakralokaHud(
       formParentSelect.append(opt);
     }
 
-    // Tier 1: Main World (Cakraloka)
     const rootNode = document.createElement('div');
     rootNode.className = 'hud-tree-node hud-tree-node--root';
     const rootLeft = document.createElement('div');
@@ -756,7 +982,6 @@ export function createCakralokaHud(
     rootNode.append(rootLeft, rootAction);
     mapTreeContainer.append(rootNode);
 
-    // Tier 2: Branch Worlds + Nested Tier 3 Rifts
     const branchList = document.createElement('div');
     branchList.className = 'hud-tree-branches';
 
@@ -807,7 +1032,6 @@ export function createCakralokaHud(
 
       branchWrap.append(bRow);
 
-      // Tier 3: Dimensional Rifts nested inside this Branch World
       if (branch.rifts.length > 0) {
         const riftList = document.createElement('div');
         riftList.className = 'hud-tree-rifts';
@@ -870,6 +1094,7 @@ export function createCakralokaHud(
   // -------------------------------------------------------------------------
   const panelMap: Record<PanelId, { panel: HTMLElement; btn: HTMLButtonElement }> = {
     map: { panel: mapPanel, btn: mapBtn },
+    mirror: { panel: mirrorPanel, btn: mirrorBtn },
     audio: { panel: audioPanel, btn: audioBtn },
     sky: { panel: skyPanel, btn: skyBtn },
     quality: { panel: qualityPanel, btn: qualityBtn },
@@ -892,6 +1117,7 @@ export function createCakralokaHud(
   };
 
   mapBtn.addEventListener('click', () => togglePanel('map'));
+  mirrorBtn.addEventListener('click', () => togglePanel('mirror'));
   audioBtn.addEventListener('click', () => togglePanel('audio'));
   skyBtn.addEventListener('click', () => togglePanel('sky'));
   qualityBtn.addEventListener('click', () => togglePanel('quality'));
@@ -971,7 +1197,6 @@ export function createCakralokaHud(
     cardTitle.textContent = island.name;
     cardDesc.textContent = island.summary;
 
-    // Direct actionable portal CTAs on Dermaga Portal & Inti Cakra
     if (target === 'dermaga-portal') {
       const enterLembah = document.createElement('button');
       enterLembah.type = 'button';
@@ -991,6 +1216,18 @@ export function createCakralokaHud(
       });
 
       cardActions.append(enterLembah, openMap);
+      cardActions.hidden = false;
+    } else if (target === 'pulau-santai-jurnal') {
+      const openMirror = document.createElement('button');
+      openMirror.type = 'button';
+      openMirror.className = 'hud-chip hud-chip--primary';
+      openMirror.textContent = 'Buka Cermin Kustomisasi ✦';
+      openMirror.addEventListener('click', () => {
+        callbacks.onOpenMirrorView();
+        openPanel = 'mirror';
+        syncPanels();
+      });
+      cardActions.append(openMirror);
       cardActions.hidden = false;
     } else if (target === 'inti-cakra') {
       const openMap = document.createElement('button');
@@ -1017,6 +1254,7 @@ export function createCakralokaHud(
     setWorldLocation(location) {
       currentLocation = location;
       skyBtn.hidden = location.layer !== 'main-world';
+      mirrorZoomBtn.hidden = location.layer !== 'main-world';
       if (location.layer !== 'main-world' && openPanel === 'sky') {
         openPanel = null;
         syncPanels();
@@ -1032,7 +1270,7 @@ export function createCakralokaHud(
         cardBadge.textContent = 'Lapis 2 • Dunia Cabang Internal';
         cardTitle.textContent = location.branchTitle ?? 'Dunia Cabang';
         cardDesc.textContent =
-          'Jelajahi dermaga lentera dan klik Retakan Portal ungu di ujung dermaga untuk menembus Ruang Mikro (Lapis 3).';
+          'Karaktermu hadir di dermaga lentera — klik Retakan Portal ungu di ujung dermaga untuk menembus Ruang Mikro (Lapis 3).';
         cardActions.replaceChildren();
         cardActions.hidden = true;
         islandCard.hidden = false;
@@ -1118,11 +1356,57 @@ export function createCakralokaHud(
       sfxVol.input.value = String(state.sfxVolume);
       sfxVol.valEl.textContent = `${Math.round(state.sfxVolume * 100)}%`;
     },
-    openMapPanel() {
-      if (cleanMode) {
-        setCleanMode(false);
+    updateAvatarStatus(status, followCam) {
+      const { appearance, pose, vrmReady, message } = status;
+      const isVrm = appearance.mode === 'vrm' && vrmReady;
+
+      defaultModeBtn.dataset.active = String(!isVrm);
+      vrmModeBtn.hidden = !vrmReady;
+      vrmModeBtn.dataset.active = String(isVrm);
+      vrmModeBtn.textContent = appearance.vrmFileName
+        ? `VRM: ${appearance.vrmFileName.slice(0, 14)}`
+        : 'Model .vrm';
+      removeVrmBtn.hidden = !vrmReady;
+
+      styleSection.hidden = isVrm;
+
+      if (message) {
+        mirrorStatus.textContent = message;
+        mirrorStatus.hidden = false;
+      } else {
+        mirrorStatus.hidden = true;
       }
+
+      for (const [id, chip] of poseChips) {
+        chip.dataset.active = String(id === pose);
+      }
+      followCamBtn.dataset.active = String(followCam);
+
+      for (const [id, chip] of accChips) {
+        chip.dataset.active = String(id === appearance.accessory);
+      }
+
+      const syncSwatches = (
+        map: Map<string, HTMLButtonElement>,
+        activeHex: string,
+      ): void => {
+        const lower = activeHex.toLowerCase();
+        for (const [hex, btn] of map) {
+          btn.dataset.active = String(hex === lower);
+        }
+      };
+      syncSwatches(hairSwatches.buttons, appearance.hairColor);
+      syncSwatches(outfitSwatches.buttons, appearance.outfitColor);
+      syncSwatches(accentSwatches.buttons, appearance.accentColor);
+    },
+    openMapPanel() {
+      if (cleanMode) setCleanMode(false);
       openPanel = 'map';
+      syncPanels();
+    },
+    openMirrorPanel() {
+      if (cleanMode) setCleanMode(false);
+      openPanel = 'mirror';
       syncPanels();
     },
     closePanels() {
@@ -1138,7 +1422,6 @@ export function createCakralokaHud(
       }
       warpOverlay.dataset.tone = tone;
       warpOverlay.classList.remove('is-warping');
-      // Restart CSS transition cleanly
       void warpOverlay.offsetWidth;
       warpOverlay.classList.add('is-warping');
       warpTimeout = window.setTimeout(() => {

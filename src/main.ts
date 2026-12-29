@@ -13,6 +13,10 @@ import {
   type TimeMode,
 } from '@/engine';
 import {
+  AvatarRig,
+  CharacterController,
+} from '@/character';
+import {
   createGhibliBackdrop,
   createLanternValleyRealm,
   createOrbitCakraWorld,
@@ -62,7 +66,6 @@ function bootstrap(): void {
   const fog = new THREE.FogExp2('#cde9fb', 0.0028);
   scene.fog = fog;
 
-  // Anime lighting rig shared across layers
   const hemiLight = new THREE.HemisphereLight('#b0e0ff', '#6b7e99', 0.95);
   scene.add(hemiLight);
 
@@ -92,9 +95,9 @@ function bootstrap(): void {
   mainWorldGroup.add(sky.group, backdrop.group, world.group);
   scene.add(mainWorldGroup);
 
-  // Dynamic Layer 2 / Layer 3 active realm slot
   let activeRealm: InternalRealmScene | null = null;
   let activeLocation: ActiveWorldLocation = { layer: 'main-world' };
+  let followCam = false;
 
   const portalRegistry = new PortalRegistry();
   const cameraRig = new CameraRig(canvas, world.cameraPresets.overview);
@@ -113,6 +116,18 @@ function bootstrap(): void {
     hud?.updateAudio(state);
   });
 
+  // 3D Anime Avatar (Stylized Default + lazy-loaded VRoid .vrm) travels across all 3 layers!
+  const avatarRig = new AvatarRig((status) => {
+    hud?.updateAvatarStatus(status, followCam);
+  });
+  scene.add(avatarRig.group);
+
+  const characterController = new CharacterController((arrivalPose) => {
+    avatarRig.setPose(arrivalPose);
+  });
+  characterController.setLayerSpawn('main-world');
+  avatarRig.group.position.copy(characterController.position);
+
   const applyQuality = (config: QualityConfig): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, config.maxDpr);
     renderer.setPixelRatio(dpr);
@@ -128,6 +143,7 @@ function bootstrap(): void {
 
     world.setOutlinesEnabled(config.outlinesEnabled);
     activeRealm?.setOutlinesEnabled(config.outlinesEnabled);
+    avatarRig.setOutlinesEnabled(config.outlinesEnabled);
     backdrop.setQualityDensity(config.cloudDensity, config.moteDensity);
   };
 
@@ -139,7 +155,6 @@ function bootstrap(): void {
     },
   );
 
-  // Clean swap helper across Lapis 1 <-> Lapis 2 <-> Lapis 3
   const clearActiveRealm = (): void => {
     if (activeRealm) {
       scene.remove(activeRealm.group);
@@ -159,6 +174,9 @@ function bootstrap(): void {
     clearActiveRealm();
     mainWorldGroup.visible = true;
     activeLocation = { layer: 'main-world' };
+    characterController.setLayerSpawn('main-world');
+    avatarRig.setPose('idle');
+    cameraRig.resetFollowAnchor();
     hud?.setWorldLocation(activeLocation);
     cameraRig.flyTo(world.cameraPresets.overview, reduceMotion ? 0 : 750, reduceMotion);
     syncAtmosphereImmediate();
@@ -191,6 +209,10 @@ function bootstrap(): void {
       branchId: branch.id,
       branchTitle: branch.title,
     };
+
+    characterController.setLayerSpawn('branch-world');
+    avatarRig.setPose('idle');
+    cameraRig.resetFollowAnchor();
 
     fog.color.copy(realm.fogColor);
     fog.density = realm.fogDensity;
@@ -239,6 +261,10 @@ function bootstrap(): void {
       riftTitle: found?.rift.title ?? 'Ruang Bintang Mini',
     };
 
+    characterController.setLayerSpawn('rift-realm');
+    avatarRig.setPose('idle');
+    cameraRig.resetFollowAnchor();
+
     fog.color.copy(realm.fogColor);
     fog.density = realm.fogDensity;
     keyLight.color.set('#c4f1ff');
@@ -255,6 +281,18 @@ function bootstrap(): void {
     cameraRig.flyTo(realm.defaultCamera, reduceMotion ? 0 : 650, true);
   };
 
+  const openMirrorView = (): void => {
+    if (activeLocation.layer !== 'main-world') {
+      enterMainWorld(true);
+    }
+    audio.playIslandChime();
+    followCam = false;
+    characterController.snapToMirror(reduceMotion);
+    cameraRig.flyTo(world.cameraPresets.mirror, 880, reduceMotion);
+    hud?.setActiveFocus('pulau-santai-jurnal', false);
+    hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
+  };
+
   const focusIsland = (target: ActiveFocus): void => {
     if (activeLocation.layer !== 'main-world') {
       enterMainWorld(true);
@@ -264,6 +302,10 @@ function bootstrap(): void {
     const preset = world.cameraPresets[target];
     cameraRig.flyTo(preset, 920, reduceMotion);
     hud?.setActiveFocus(target, target !== 'overview');
+
+    if (target !== 'overview') {
+      characterController.walkToIsland(target);
+    }
   };
 
   hud = createCakralokaHud(overlay, {
@@ -303,9 +345,45 @@ function bootstrap(): void {
     onSetMusicVolume: (v) => audio.setMusicVolume(v),
     onSetAmbienceVolume: (v) => audio.setAmbienceVolume(v),
     onSetSfxVolume: (v) => audio.setSfxVolume(v),
+    onOpenMirrorView: openMirrorView,
+    onUpdateAppearance: (patch) => {
+      audio.playUiTap();
+      avatarRig.updateAppearance(patch);
+    },
+    onSetPose: (pose) => {
+      audio.playUiTap();
+      avatarRig.setPose(pose);
+    },
+    onUploadVrm: (file) => {
+      void avatarRig.uploadVrmFile(file);
+    },
+    onRemoveVrm: () => {
+      audio.playUiTap();
+      void avatarRig.removeSavedVrm();
+    },
+    onResetAvatarStyle: () => {
+      audio.playUiTap();
+      avatarRig.resetDefaultStyle();
+    },
+    onToggleFollowCam: () => {
+      audio.playUiTap();
+      followCam = !followCam;
+      cameraRig.resetFollowAnchor();
+      if (followCam) {
+        const p = characterController.position;
+        cameraRig.flyTo(
+          {
+            position: [p.x + 5.5, p.y + 4.4, p.z + 6.5],
+            target: [p.x, p.y + 1.35, p.z],
+          },
+          680,
+          reduceMotion,
+        );
+      }
+      hud?.updateAvatarStatus(avatarRig.getStatus(), followCam);
+    },
   });
 
-  // Sync initial portal registry, quality, and audio UI
   hud.updateBranches(portalRegistry.getBranches());
   const unsubscribeRegistry = portalRegistry.subscribe((branches) => {
     hud?.updateBranches(branches);
@@ -318,8 +396,9 @@ function bootstrap(): void {
     qualityController.getFps(),
   );
   hud.updateAudio(audio.getState());
+  hud.updateAvatarStatus(avatarRig.getStatus(), followCam);
 
-  // Unified 3D Raycasting across Lapis 1 (Islands & Portals), Lapis 2 (Rifts & Gate), & Lapis 3 (Exit Rift)
+  // Unified 3D Raycasting across Lapis 1 (Islands, Mirror, Portals), Lapis 2 (Rifts), & Lapis 3 (Exit Rift)
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   let pointerDownX = 0;
@@ -354,6 +433,9 @@ function bootstrap(): void {
       } else if (action.kind === 'open-map') {
         audio.playIslandChime();
         hud?.openMapPanel();
+      } else if (action.kind === 'open-mirror') {
+        openMirrorView();
+        hud?.openMirrorPanel();
       }
       return;
     }
@@ -377,7 +459,6 @@ function bootstrap(): void {
     }
   });
 
-  // Sync Main World sky/atmosphere/audio
   let lastHudClockKey = '';
   const updateSceneAtmosphere = (elapsedSeconds: number, forceHud = false): void => {
     if (activeLocation.layer !== 'main-world') {
@@ -435,18 +516,36 @@ function bootstrap(): void {
   window.addEventListener('resize', onResize);
 
   const startMs = performance.now();
+  let prevFrameMs = startMs;
   syncAtmosphereImmediate();
 
   let rafId = 0;
   const animate = (nowMs: number): void => {
     rafId = window.requestAnimationFrame(animate);
     if (document.hidden) {
+      prevFrameMs = nowMs;
       qualityController.tick(nowMs, true);
       return;
     }
 
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevFrameMs) * 0.001));
+    prevFrameMs = nowMs;
     const elapsedSeconds = (nowMs - startMs) * 0.001;
+
     updateSceneAtmosphere(elapsedSeconds, false);
+    characterController.update(dt, cameraRig.camera, avatarRig.group);
+    avatarRig.update(
+      dt,
+      elapsedSeconds,
+      characterController.isMoving(),
+      characterController.getSpeedRatio(),
+      cameraRig.camera,
+      reduceMotion,
+    );
+
+    if (followCam) {
+      cameraRig.followAvatar(characterController.position, dt);
+    }
     cameraRig.update(nowMs);
     renderer.render(scene, cameraRig.camera);
 
@@ -467,6 +566,8 @@ function bootstrap(): void {
     window.removeEventListener('resize', onResize);
     unsubscribeRegistry();
     clearActiveRealm();
+    characterController.dispose();
+    avatarRig.dispose();
     audio.dispose();
     hud?.dispose();
     cameraRig.dispose();
