@@ -6,6 +6,7 @@ export * from './toon';
 export * from './sky';
 export * from './quality';
 export * from './cameraRig';
+export * from './audio';
 
 /**
  * Tema Cakra Dimensi awal dimulai dari Lautan Awan & Pegunungan (ala Ghibli),
