@@ -1,6 +1,7 @@
 import '@/styles/main.css';
 import * as THREE from 'three';
 import {
+  AdaptiveAudioEngine,
   AdaptiveQualityController,
   CameraRig,
   computeAtmosphere,
@@ -13,13 +14,19 @@ import {
 } from '@/engine';
 import {
   createGhibliBackdrop,
+  createLanternValleyRealm,
   createOrbitCakraWorld,
-  type OrbitIslandId,
+  createStarPocketRealm,
+  PortalRegistry,
+  type InternalRealmScene,
+  type PickAction,
+  type RealmPickAction,
 } from '@/world';
 import {
   createCakralokaHud,
   renderFoundationShell,
   type ActiveFocus,
+  type ActiveWorldLocation,
 } from '@/ui';
 
 function bootstrap(): void {
@@ -55,7 +62,7 @@ function bootstrap(): void {
   const fog = new THREE.FogExp2('#cde9fb', 0.0028);
   scene.fog = fog;
 
-  // Anime lighting rig: warm/cool directional key + sky-ground hemisphere fill
+  // Anime lighting rig shared across layers
   const hemiLight = new THREE.HemisphereLight('#b0e0ff', '#6b7e99', 0.95);
   scene.add(hemiLight);
 
@@ -72,21 +79,24 @@ function bootstrap(): void {
   keyLight.shadow.camera.bottom = -shadowExtent;
   scene.add(keyLight);
 
-  // Subtle lavender-gold anime back-rim light to separate island silhouettes from mist
   const rimLight = new THREE.DirectionalLight('#ffd7a8', 0.34);
   rimLight.position.set(-40, 24, 38);
   scene.add(rimLight);
 
-  // Assemble Sky, Ghibli Backdrop, and Orbit Cakra Islands
+  // Layer 1 (Main World) scene group
+  const mainWorldGroup = new THREE.Group();
+  mainWorldGroup.name = 'Layer1_Cakraloka';
   const sky = createSkySystem();
-  scene.add(sky.group);
-
   const backdrop = createGhibliBackdrop();
-  scene.add(backdrop.group);
-
   const world = createOrbitCakraWorld();
-  scene.add(world.group);
+  mainWorldGroup.add(sky.group, backdrop.group, world.group);
+  scene.add(mainWorldGroup);
 
+  // Dynamic Layer 2 / Layer 3 active realm slot
+  let activeRealm: InternalRealmScene | null = null;
+  let activeLocation: ActiveWorldLocation = { layer: 'main-world' };
+
+  const portalRegistry = new PortalRegistry();
   const cameraRig = new CameraRig(canvas, world.cameraPresets.overview);
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -95,9 +105,13 @@ function bootstrap(): void {
     reduceMotion = ev.matches;
   });
 
-  // Time state (defaults to user's real local clock)
   let timeMode: TimeMode = 'realtime';
   let manualHour = getRealtimeHour();
+  let hud: ReturnType<typeof createCakralokaHud> | null = null;
+
+  const audio = new AdaptiveAudioEngine((state) => {
+    hud?.updateAudio(state);
+  });
 
   const applyQuality = (config: QualityConfig): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, config.maxDpr);
@@ -113,10 +127,9 @@ function bootstrap(): void {
     }
 
     world.setOutlinesEnabled(config.outlinesEnabled);
+    activeRealm?.setOutlinesEnabled(config.outlinesEnabled);
     backdrop.setQualityDensity(config.cloudDensity, config.moteDensity);
   };
-
-  let hud: ReturnType<typeof createCakralokaHud> | null = null;
 
   const qualityController = new AdaptiveQualityController(
     capabilities.recommendedQuality,
@@ -126,15 +139,149 @@ function bootstrap(): void {
     },
   );
 
-  const focusTarget = (target: ActiveFocus): void => {
+  // Clean swap helper across Lapis 1 <-> Lapis 2 <-> Lapis 3
+  const clearActiveRealm = (): void => {
+    if (activeRealm) {
+      scene.remove(activeRealm.group);
+      activeRealm.dispose();
+      activeRealm = null;
+    }
+  };
+
+  const enterMainWorld = (withWarp = true): void => {
+    if (activeLocation.layer === 'main-world' && !activeRealm) {
+      return;
+    }
+    if (withWarp) {
+      hud?.triggerWarpFlash('portal', reduceMotion);
+      audio.playPortalWarp('return');
+    }
+    clearActiveRealm();
+    mainWorldGroup.visible = true;
+    activeLocation = { layer: 'main-world' };
+    hud?.setWorldLocation(activeLocation);
+    cameraRig.flyTo(world.cameraPresets.overview, reduceMotion ? 0 : 750, reduceMotion);
+    syncAtmosphereImmediate();
+  };
+
+  const enterBranchWorld = (branchId: string): void => {
+    const branch = portalRegistry.getBranch(branchId);
+    if (!branch) return;
+
+    if (branch.targetKind === 'external-url') {
+      audio.playPortalWarp('enter');
+      window.open(branch.targetRef, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const direction = activeLocation.layer === 'rift-realm' ? 'return' : 'enter';
+    hud?.triggerWarpFlash('portal', reduceMotion);
+    audio.playPortalWarp(direction);
+
+    clearActiveRealm();
+    mainWorldGroup.visible = false;
+
+    const realm = createLanternValleyRealm();
+    realm.setOutlinesEnabled(qualityController.getConfig().outlinesEnabled);
+    activeRealm = realm;
+    scene.add(realm.group);
+
+    activeLocation = {
+      layer: 'branch-world',
+      branchId: branch.id,
+      branchTitle: branch.title,
+    };
+
+    fog.color.copy(realm.fogColor);
+    fog.density = realm.fogDensity;
+    keyLight.color.set('#ffd2a1');
+    keyLight.intensity = 1.05;
+    keyLight.position.set(18, 28, 22);
+    hemiLight.color.set('#7a87c9');
+    hemiLight.groundColor.set('#22244a');
+    hemiLight.intensity = 0.72;
+    rimLight.color.set('#f5a97f');
+    rimLight.intensity = 0.42;
+
+    audio.setEnvironment('malam', 'branch-world');
+    hud?.setWorldLocation(activeLocation);
+    cameraRig.flyTo(realm.defaultCamera, reduceMotion ? 0 : 650, true);
+  };
+
+  const enterRiftRealm = (riftId: string): void => {
+    const found = portalRegistry.getRift(riftId);
+    const parentBranchId = found?.branch.id ?? activeLocation.branchId ?? 'lembah-lentera';
+    const parentBranchTitle =
+      found?.branch.title ?? activeLocation.branchTitle ?? 'Lembah Lentera';
+
+    if (found?.rift.targetKind === 'external-url') {
+      audio.playPortalWarp('enter');
+      window.open(found.rift.targetRef, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    hud?.triggerWarpFlash('rift', reduceMotion);
+    audio.playPortalWarp('enter');
+
+    clearActiveRealm();
+    mainWorldGroup.visible = false;
+
+    const realm = createStarPocketRealm(parentBranchId);
+    realm.setOutlinesEnabled(qualityController.getConfig().outlinesEnabled);
+    activeRealm = realm;
+    scene.add(realm.group);
+
+    activeLocation = {
+      layer: 'rift-realm',
+      branchId: parentBranchId,
+      branchTitle: parentBranchTitle,
+      riftId: found?.rift.id ?? 'ruang-bintang-mini',
+      riftTitle: found?.rift.title ?? 'Ruang Bintang Mini',
+    };
+
+    fog.color.copy(realm.fogColor);
+    fog.density = realm.fogDensity;
+    keyLight.color.set('#c4f1ff');
+    keyLight.intensity = 1.1;
+    keyLight.position.set(12, 22, 16);
+    hemiLight.color.set('#96a8ff');
+    hemiLight.groundColor.set('#1a1842');
+    hemiLight.intensity = 0.76;
+    rimLight.color.set('#c084fc');
+    rimLight.intensity = 0.48;
+
+    audio.setEnvironment('malam', 'rift-realm');
+    hud?.setWorldLocation(activeLocation);
+    cameraRig.flyTo(realm.defaultCamera, reduceMotion ? 0 : 650, true);
+  };
+
+  const focusIsland = (target: ActiveFocus): void => {
+    if (activeLocation.layer !== 'main-world') {
+      enterMainWorld(true);
+      return;
+    }
+    audio.playIslandChime();
     const preset = world.cameraPresets[target];
     cameraRig.flyTo(preset, 920, reduceMotion);
     hud?.setActiveFocus(target, target !== 'overview');
   };
 
   hud = createCakralokaHud(overlay, {
-    onFocusChange: focusTarget,
+    onFocusChange: focusIsland,
+    onRealmCameraFocus: (presetKey) => {
+      const preset = activeRealm?.focusPresets[presetKey];
+      if (preset) {
+        audio.playUiTap();
+        cameraRig.flyTo(preset, 820, reduceMotion);
+      }
+    },
+    onReturnMainWorld: () => enterMainWorld(true),
+    onEnterBranchWorld: enterBranchWorld,
+    onEnterRiftRealm: enterRiftRealm,
+    onAddBranchWorld: (input) => Boolean(portalRegistry.addBranch(input)),
+    onAddRiftPortal: (input) => Boolean(portalRegistry.addRift(input)),
     onSetRealtime: () => {
+      audio.playUiTap();
       timeMode = 'realtime';
       syncAtmosphereImmediate();
     },
@@ -144,19 +291,35 @@ function bootstrap(): void {
       syncAtmosphereImmediate();
     },
     onSetQualityPreset: (preset: QualityPreset) => {
+      audio.playUiTap();
       qualityController.setPreset(preset);
     },
+    onToggleAudio: () => {
+      void audio.toggle();
+    },
+    onSetAudioPreset: (preset) => {
+      void audio.applyPreset(preset);
+    },
+    onSetMusicVolume: (v) => audio.setMusicVolume(v),
+    onSetAmbienceVolume: (v) => audio.setAmbienceVolume(v),
+    onSetSfxVolume: (v) => audio.setSfxVolume(v),
   });
 
-  // Apply initial quality settings immediately
+  // Sync initial portal registry, quality, and audio UI
+  hud.updateBranches(portalRegistry.getBranches());
+  const unsubscribeRegistry = portalRegistry.subscribe((branches) => {
+    hud?.updateBranches(branches);
+  });
+
   applyQuality(qualityController.getConfig());
   hud.updateQuality(
     qualityController.getConfig(),
     qualityController.getPreset(),
     qualityController.getFps(),
   );
+  hud.updateAudio(audio.getState());
 
-  // 3D Raycasting for direct island click/tap without colliding with OrbitControls drag
+  // Unified 3D Raycasting across Lapis 1 (Islands & Portals), Lapis 2 (Rifts & Gate), & Lapis 3 (Exit Rift)
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
   let pointerDownX = 0;
@@ -177,23 +340,55 @@ function bootstrap(): void {
     const rect = canvas.getBoundingClientRect();
     pointerNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-
     raycaster.setFromCamera(pointerNdc, cameraRig.camera);
-    const hits = raycaster.intersectObjects(world.pickables, false);
-    const hitId = hits[0]?.object.userData.islandId as OrbitIslandId | undefined;
-    if (hitId) {
-      focusTarget(hitId);
+
+    if (activeLocation.layer === 'main-world') {
+      const hits = raycaster.intersectObjects(world.pickables, false);
+      const action = hits[0]?.object.userData.pickAction as PickAction | undefined;
+      if (!action) return;
+
+      if (action.kind === 'island') {
+        focusIsland(action.islandId);
+      } else if (action.kind === 'portal-branch') {
+        enterBranchWorld(action.branchId);
+      } else if (action.kind === 'open-map') {
+        audio.playIslandChime();
+        hud?.openMapPanel();
+      }
+      return;
+    }
+
+    if (activeRealm) {
+      const hits = raycaster.intersectObjects(activeRealm.pickables, false);
+      const action = hits[0]?.object.userData.realmAction as
+        | RealmPickAction
+        | undefined;
+      if (!action) return;
+
+      if (action.kind === 'enter-rift') {
+        enterRiftRealm(action.riftId);
+      } else if (action.kind === 'return-main') {
+        enterMainWorld(true);
+      } else if (action.kind === 'return-branch') {
+        enterBranchWorld(action.branchId);
+      } else if (action.kind === 'open-map') {
+        hud?.openMapPanel();
+      }
     }
   });
 
-  // Sync sky, lights, fog, and HUD immediately when time changes
+  // Sync Main World sky/atmosphere/audio
   let lastHudClockKey = '';
   const updateSceneAtmosphere = (elapsedSeconds: number, forceHud = false): void => {
+    if (activeLocation.layer !== 'main-world') {
+      activeRealm?.update(elapsedSeconds, reduceMotion);
+      return;
+    }
+
     const now = new Date();
     const hour = timeMode === 'realtime' ? getRealtimeHour(now) : manualHour;
     const atmosphere = computeAtmosphere(hour, now);
 
-    // Position key directional light toward sun by day or moon by night
     const isNightKey = atmosphere.sunDirection.y < -0.04;
     const lightDir = isNightKey ? atmosphere.moonDirection : atmosphere.sunDirection;
     keyLight.position.copy(lightDir).multiplyScalar(78);
@@ -217,6 +412,7 @@ function bootstrap(): void {
     sky.update(atmosphere, elapsedSeconds, pixelRatio);
     backdrop.update(atmosphere, elapsedSeconds, pixelRatio, reduceMotion);
     world.update(atmosphere, elapsedSeconds, reduceMotion);
+    audio.setEnvironment(atmosphere.phase, 'main-world');
 
     const hudKey = `${atmosphere.clockText}-${atmosphere.phase}-${timeMode}-${atmosphere.lunar.label}`;
     if (forceHud || hudKey !== lastHudClockKey) {
@@ -269,6 +465,9 @@ function bootstrap(): void {
   window.addEventListener('beforeunload', () => {
     window.cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
+    unsubscribeRegistry();
+    clearActiveRealm();
+    audio.dispose();
     hud?.dispose();
     cameraRig.dispose();
     sky.dispose();

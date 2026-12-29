@@ -1,5 +1,7 @@
 export * from './backdrop';
 export * from './orbitCakra';
+export * from './portalRegistry';
+export * from './realms';
 
 export type OrbitIslandId =
   | 'inti-cakra'

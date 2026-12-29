@@ -287,6 +287,8 @@ body {
   padding: 0.34rem 0.72rem;
   font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -475,6 +477,235 @@ body {
   text-align: center;
 }
 
+/* Breadcrumbs inside Top Brand Pill */
+.hud-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.hud-crumb {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.hud-crumb:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.hud-crumb:disabled {
+  cursor: default;
+}
+
+.hud-crumb--leaf {
+  color: var(--gold);
+}
+
+.hud-crumb-sep {
+  opacity: 0.55;
+  font-weight: 700;
+}
+
+/* Interactive 3-Layer Hierarchy Tree & Quick-Add Form */
+.hud-panel--map {
+  max-height: min(68dvh, 32rem);
+  overflow-y: auto;
+}
+
+.hud-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.hud-panel-head .hud-panel-meta {
+  margin-bottom: 0.55rem;
+}
+
+.hud-map-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+
+.hud-tree-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 0.65rem;
+  border-left: 2px solid var(--border);
+}
+
+.hud-tree-branch-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.hud-tree-rifts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  padding-left: 0.7rem;
+  border-left: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.hud-tree-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.68rem;
+  border-radius: 0.72rem;
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+}
+
+.hud-tree-node--root {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--border));
+}
+
+.hud-tree-node--rift {
+  background: color-mix(in srgb, var(--accent) 8%, var(--chip-bg));
+}
+
+.hud-tree-node strong {
+  font-size: 0.81rem;
+  color: var(--text);
+}
+
+.hud-cosmo-badge--rift {
+  color: var(--accent);
+}
+
+.hud-chip--link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hud-chip--primary {
+  background: var(--chip-active-bg);
+  color: var(--chip-active-text);
+  border-color: transparent;
+}
+
+.hud-chip--full {
+  width: 100%;
+  justify-content: center;
+  padding: 0.48rem 0.75rem;
+}
+
+.hud-mt-sm {
+  margin-top: 0.55rem;
+}
+
+.hud-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.65rem;
+  margin-bottom: 0.65rem;
+  border-radius: 0.75rem;
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+}
+
+.hud-add-form[hidden] {
+  display: none;
+}
+
+.hud-input {
+  width: 100%;
+  border-radius: 0.55rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+  font-size: 0.79rem;
+}
+
+.hud-form-feedback {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #e11d48;
+}
+
+.hud-form-actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.hud-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  margin-top: 0.62rem;
+}
+
+.hud-card-actions[hidden] {
+  display: none;
+}
+
+.hud-dock-btn--portal {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+
+/* Cinematic Portal / Rift Warp Flash Overlay */
+.hud-warp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 250, 232, 0.96) 0%,
+    rgba(104, 210, 255, 0.78) 38%,
+    rgba(59, 44, 180, 0.85) 100%
+  );
+}
+
+.hud-warp-overlay[data-tone='rift'] {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(244, 232, 255, 0.96) 0%,
+    rgba(168, 85, 247, 0.82) 42%,
+    rgba(16, 18, 56, 0.92) 100%
+  );
+}
+
+.hud-warp-overlay.is-warping {
+  animation: cakraloka-warp 0.6s ease-out forwards;
+}
+
+@keyframes cakraloka-warp {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  32% {
+    opacity: 0.92;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+
 /* Clean Mode (Photo View) */
 .hud-root[data-clean-mode='true'] .hud-topbar,
 .hud-root[data-clean-mode='true'] .hud-bottom {
@@ -516,9 +747,13 @@ body {
     display: none;
   }
 
+  .hud-actions {
+    gap: 0.28rem;
+  }
+
   .hud-btn {
-    padding: 0.38rem 0.68rem;
-    font-size: 0.76rem;
+    padding: 0.34rem 0.56rem;
+    font-size: 0.72rem;
   }
 
   .hud-panel-stack {

@@ -2,6 +2,8 @@ import {
   PHASE_LABELS,
   PHASE_PRESET_HOURS,
   type AtmosphereState,
+  type AudioPresetId,
+  type AudioState,
   type QualityConfig,
   type QualityPreset,
   type TimeMode,
@@ -9,34 +11,68 @@ import {
 } from '@/engine';
 import {
   ORBIT_ISLANDS,
-  WORLD_COSMOLOGY,
+  type BranchWorldNode,
+  type NewBranchInput,
+  type NewRiftInput,
   type OrbitIslandId,
+  type PortalTargetKind,
+  type WorldLayer,
 } from '@/world';
 
 export type ActiveFocus = 'overview' | OrbitIslandId;
 
+export interface ActiveWorldLocation {
+  layer: WorldLayer;
+  branchId?: string;
+  branchTitle?: string;
+  riftId?: string;
+  riftTitle?: string;
+}
+
 export interface HudCallbacks {
   onFocusChange: (target: ActiveFocus) => void;
+  onRealmCameraFocus: (presetKey: string) => void;
+  onReturnMainWorld: () => void;
+  onEnterBranchWorld: (branchId: string) => void;
+  onEnterRiftRealm: (riftId: string) => void;
+  onAddBranchWorld: (input: NewBranchInput) => boolean;
+  onAddRiftPortal: (input: NewRiftInput) => boolean;
   onSetRealtime: () => void;
   onSetManualHour: (hour: number) => void;
   onSetQualityPreset: (preset: QualityPreset) => void;
+  onToggleAudio: () => void;
+  onSetAudioPreset: (preset: AudioPresetId) => void;
+  onSetMusicVolume: (val: number) => void;
+  onSetAmbienceVolume: (val: number) => void;
+  onSetSfxVolume: (val: number) => void;
 }
 
 export interface CakralokaHud {
   setActiveFocus: (target: ActiveFocus, showCard?: boolean) => void;
+  setWorldLocation: (location: ActiveWorldLocation) => void;
+  updateBranches: (branches: readonly BranchWorldNode[]) => void;
   updateAtmosphere: (atmosphere: AtmosphereState, timeMode: TimeMode) => void;
   updateQuality: (config: QualityConfig, preset: QualityPreset, fps: number) => void;
+  updateAudio: (state: AudioState) => void;
+  openMapPanel: () => void;
   closePanels: () => void;
+  triggerWarpFlash: (tone: 'portal' | 'rift', reduceMotion: boolean) => void;
   dispose: () => void;
 }
 
-type PanelId = 'sky' | 'quality' | 'cosmology';
+type PanelId = 'map' | 'audio' | 'sky' | 'quality';
 
 const QUALITY_OPTIONS: ReadonlyArray<{ id: QualityPreset; label: string }> = [
   { id: 'auto', label: 'Otomatis' },
   { id: 'low', label: 'Hemat' },
   { id: 'balanced', label: 'Seimbang' },
   { id: 'high', label: 'Tinggi' },
+];
+
+const AUDIO_PRESETS: ReadonlyArray<{ id: AudioPresetId; label: string }> = [
+  { id: 'santai', label: 'Santai' },
+  { id: 'fokus', label: 'Fokus Belajar' },
+  { id: 'hening', label: 'Hening' },
 ];
 
 const TIME_PHASES: readonly TimePhase[] = ['fajar', 'siang', 'senja', 'malam'];
@@ -51,11 +87,20 @@ export function createCakralokaHud(
 
   let openPanel: PanelId | null = null;
   let activeFocus: ActiveFocus = 'overview';
+  let currentLocation: ActiveWorldLocation = { layer: 'main-world' };
+  let currentBranches: readonly BranchWorldNode[] = [];
   let cleanMode = false;
   let sliderDragging = false;
+  let addFormOpen = false;
+  let warpTimeout: number | null = null;
+
+  // Cinematic Warp Overlay (Portal / Rift flash)
+  const warpOverlay = document.createElement('div');
+  warpOverlay.className = 'hud-warp-overlay';
+  warpOverlay.setAttribute('aria-hidden', 'true');
 
   // -------------------------------------------------------------------------
-  // Top Bar: Brand & Celestial Pill (Left) + Action Controls (Right)
+  // Top Bar: Brand & Layer Breadcrumb (Left) + Compact Controls (Right)
   // -------------------------------------------------------------------------
   const topBar = document.createElement('header');
   topBar.className = 'hud-topbar';
@@ -63,9 +108,8 @@ export function createCakralokaHud(
   const brandPill = document.createElement('div');
   brandPill.className = 'hud-glass hud-brand-pill';
 
-  const brandName = document.createElement('span');
-  brandName.className = 'hud-brand-name';
-  brandName.textContent = 'Cakraloka';
+  const breadcrumbWrap = document.createElement('div');
+  breadcrumbWrap.className = 'hud-breadcrumbs';
 
   const brandSep = document.createElement('span');
   brandSep.className = 'hud-dot';
@@ -79,7 +123,7 @@ export function createCakralokaHud(
   moonEl.className = 'hud-moon-pill';
   moonEl.textContent = '🌕 Purnama';
 
-  brandPill.append(brandName, brandSep, clockEl, moonEl);
+  brandPill.append(breadcrumbWrap, brandSep, clockEl, moonEl);
 
   const actions = document.createElement('div');
   actions.className = 'hud-actions';
@@ -101,16 +145,16 @@ export function createCakralokaHud(
     return btn;
   };
 
+  const mapBtn = makeActionBtn('Peta 3 Lapis', 'Buka peta hierarki 3 lapis dunia', 'panel-map');
+  const audioBtn = makeActionBtn('Audio', 'Buka mixer Web Audio adaptif', 'panel-audio');
   const skyBtn = makeActionBtn('Langit', 'Pengaturan langit dan waktu', 'panel-sky');
   const qualityBtn = makeActionBtn('Grafis', 'Pengaturan kualitas grafis', 'panel-quality');
-  const cosmologyBtn = makeActionBtn('3 Lapis', 'Lihat kosmologi 3 lapis dunia', 'panel-cosmology');
   const cleanBtn = makeActionBtn('Bersih', 'Sembunyikan antarmuka untuk tampilan penuh');
   cleanBtn.setAttribute('aria-pressed', 'false');
 
-  actions.append(skyBtn, qualityBtn, cosmologyBtn, cleanBtn);
+  actions.append(mapBtn, audioBtn, skyBtn, qualityBtn, cleanBtn);
   topBar.append(brandPill, actions);
 
-  // Restore button shown only during Clean Mode
   const restoreBtn = document.createElement('button');
   restoreBtn.type = 'button';
   restoreBtn.className = 'hud-glass hud-restore-btn';
@@ -124,7 +168,246 @@ export function createCakralokaHud(
   const panelStack = document.createElement('div');
   panelStack.className = 'hud-panel-stack';
 
-  // Panel 1: Sky & Real-Time Clock Control
+  // Panel 1: Interactive 3-Layer Hierarchy Map (Peta Hierarki Cakra)
+  const mapPanel = document.createElement('section');
+  mapPanel.id = 'panel-map';
+  mapPanel.className = 'hud-glass hud-panel hud-panel--map';
+  mapPanel.hidden = true;
+  mapPanel.setAttribute('aria-label', 'Peta Hierarki 3 Lapis Dunia Cakraloka');
+
+  const mapHeader = document.createElement('div');
+  mapHeader.className = 'hud-panel-head';
+
+  const mapTitleWrap = document.createElement('div');
+  const mapTitle = document.createElement('h2');
+  mapTitle.className = 'hud-panel-title';
+  mapTitle.textContent = 'Peta Hierarki 3 Lapis';
+  const mapSub = document.createElement('p');
+  mapSub.className = 'hud-panel-meta';
+  mapSub.textContent = 'Cakraloka → Dunia Cabang → Retakan Portal';
+  mapTitleWrap.append(mapTitle, mapSub);
+
+  const toggleAddBtn = document.createElement('button');
+  toggleAddBtn.type = 'button';
+  toggleAddBtn.className = 'hud-chip';
+  toggleAddBtn.textContent = '+ Portal';
+  mapHeader.append(mapTitleWrap, toggleAddBtn);
+
+  const mapTreeContainer = document.createElement('div');
+  mapTreeContainer.className = 'hud-map-tree';
+
+  // Collapsible Quick-Add Hybrid Portal / Rift Form
+  const addForm = document.createElement('form');
+  addForm.className = 'hud-add-form';
+  addForm.hidden = true;
+
+  const formLayerSelect = document.createElement('select');
+  formLayerSelect.className = 'hud-input';
+  formLayerSelect.setAttribute('aria-label', 'Pilih lapis dunia');
+  formLayerSelect.innerHTML = `
+    <option value="branch">Tambah Dunia Cabang (Lapis 2)</option>
+    <option value="rift">Tambah Retakan Portal (Lapis 3)</option>
+  `;
+
+  const formParentSelect = document.createElement('select');
+  formParentSelect.className = 'hud-input';
+  formParentSelect.hidden = true;
+  formParentSelect.setAttribute('aria-label', 'Pilih Dunia Cabang induk');
+
+  const formKindSelect = document.createElement('select');
+  formKindSelect.className = 'hud-input';
+  formKindSelect.setAttribute('aria-label', 'Jenis tujuan portal');
+  formKindSelect.innerHTML = `
+    <option value="external-url">Tautan Web Eksternal (Hybrid)</option>
+    <option value="internal-scene">Ruang 3D Internal Cakraloka</option>
+  `;
+
+  const formTitleInput = document.createElement('input');
+  formTitleInput.type = 'text';
+  formTitleInput.required = true;
+  formTitleInput.maxLength = 48;
+  formTitleInput.placeholder = 'Nama dunia atau ruang...';
+  formTitleInput.className = 'hud-input';
+
+  const formUrlInput = document.createElement('input');
+  formUrlInput.type = 'url';
+  formUrlInput.placeholder = 'https://contoh-proyek.com';
+  formUrlInput.className = 'hud-input';
+
+  const formFeedback = document.createElement('p');
+  formFeedback.className = 'hud-form-feedback';
+  formFeedback.hidden = true;
+
+  const formActions = document.createElement('div');
+  formActions.className = 'hud-form-actions';
+  const formSubmit = document.createElement('button');
+  formSubmit.type = 'submit';
+  formSubmit.className = 'hud-chip hud-chip--primary';
+  formSubmit.textContent = 'Simpan Lokal';
+  const formCancel = document.createElement('button');
+  formCancel.type = 'button';
+  formCancel.className = 'hud-chip';
+  formCancel.textContent = 'Batal';
+  formActions.append(formSubmit, formCancel);
+
+  addForm.append(
+    formLayerSelect,
+    formParentSelect,
+    formKindSelect,
+    formTitleInput,
+    formUrlInput,
+    formFeedback,
+    formActions,
+  );
+
+  const syncAddFormFields = (): void => {
+    formParentSelect.hidden = formLayerSelect.value !== 'rift';
+    const isExt = formKindSelect.value === 'external-url';
+    formUrlInput.hidden = !isExt;
+    formUrlInput.required = isExt;
+  };
+  formLayerSelect.addEventListener('change', syncAddFormFields);
+  formKindSelect.addEventListener('change', syncAddFormFields);
+  syncAddFormFields();
+
+  toggleAddBtn.addEventListener('click', () => {
+    addFormOpen = !addFormOpen;
+    addForm.hidden = !addFormOpen;
+    toggleAddBtn.dataset.active = String(addFormOpen);
+    formFeedback.hidden = true;
+  });
+
+  formCancel.addEventListener('click', () => {
+    addFormOpen = false;
+    addForm.hidden = true;
+    toggleAddBtn.dataset.active = 'false';
+    formFeedback.hidden = true;
+  });
+
+  addForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const kind = formKindSelect.value as PortalTargetKind;
+    const ok =
+      formLayerSelect.value === 'branch'
+        ? callbacks.onAddBranchWorld({
+            title: formTitleInput.value,
+            description: '',
+            targetKind: kind,
+            targetRef: formUrlInput.value,
+          })
+        : callbacks.onAddRiftPortal({
+            parentBranchId: formParentSelect.value,
+            title: formTitleInput.value,
+            description: '',
+            targetKind: kind,
+            targetRef: formUrlInput.value,
+          });
+
+    if (!ok) {
+      formFeedback.textContent =
+        'Pastikan nama terisi dan URL diawali https:// atau http://.';
+      formFeedback.hidden = false;
+      return;
+    }
+
+    formTitleInput.value = '';
+    formUrlInput.value = '';
+    formFeedback.hidden = true;
+    addFormOpen = false;
+    addForm.hidden = true;
+    toggleAddBtn.dataset.active = 'false';
+  });
+
+  mapPanel.append(mapHeader, addForm, mapTreeContainer);
+
+  // Panel 2: Adaptive Web Audio Mixer
+  const audioPanel = document.createElement('section');
+  audioPanel.id = 'panel-audio';
+  audioPanel.className = 'hud-glass hud-panel';
+  audioPanel.hidden = true;
+  audioPanel.setAttribute('aria-label', 'Mixer Web Audio Adaptif');
+
+  const audioTitle = document.createElement('h2');
+  audioTitle.className = 'hud-panel-title';
+  audioTitle.textContent = 'Audio Adaptif Cakraloka';
+
+  const audioStatusText = document.createElement('p');
+  audioStatusText.className = 'hud-panel-meta';
+  audioStatusText.textContent = 'Nonaktif · klik tombol di bawah untuk mulai';
+
+  const audioToggleBtn = document.createElement('button');
+  audioToggleBtn.type = 'button';
+  audioToggleBtn.className = 'hud-chip hud-chip--full';
+  audioToggleBtn.textContent = 'Aktifkan Suara Alam & Musik';
+  audioToggleBtn.addEventListener('click', () => callbacks.onToggleAudio());
+
+  const audioPresetRow = document.createElement('div');
+  audioPresetRow.className = 'hud-chip-grid hud-mt-sm';
+  const audioPresetChips = new Map<AudioPresetId, HTMLButtonElement>();
+  for (const preset of AUDIO_PRESETS) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'hud-chip';
+    chip.textContent = preset.label;
+    chip.addEventListener('click', () => callbacks.onSetAudioPreset(preset.id));
+    audioPresetChips.set(preset.id, chip);
+    audioPresetRow.append(chip);
+  }
+
+  const makeVolumeSlider = (
+    label: string,
+    initial: number,
+    onChange: (val: number) => void,
+  ): { wrap: HTMLLabelElement; input: HTMLInputElement; valEl: HTMLElement } => {
+    const wrap = document.createElement('label');
+    wrap.className = 'hud-slider-wrap';
+    const head = document.createElement('div');
+    head.className = 'hud-slider-header';
+    const span = document.createElement('span');
+    span.textContent = label;
+    const valEl = document.createElement('strong');
+    valEl.textContent = `${Math.round(initial * 100)}%`;
+    head.append(span, valEl);
+
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = '0';
+    input.max = '1';
+    input.step = '0.02';
+    input.value = String(initial);
+    input.className = 'hud-slider';
+    input.addEventListener('input', () => {
+      const num = Number.parseFloat(input.value);
+      if (!Number.isNaN(num)) {
+        valEl.textContent = `${Math.round(num * 100)}%`;
+        onChange(num);
+      }
+    });
+    wrap.append(head, input);
+    return { wrap, input, valEl };
+  };
+
+  const musicVol = makeVolumeSlider('Musik Pentatonik', 0.62, callbacks.onSetMusicVolume);
+  const ambVol = makeVolumeSlider('Angin & Riak Alam', 0.58, callbacks.onSetAmbienceVolume);
+  const sfxVol = makeVolumeSlider('Efek Portal & Klik', 0.72, callbacks.onSetSfxVolume);
+
+  const audioNote = document.createElement('p');
+  audioNote.className = 'hud-panel-footnote';
+  audioNote.textContent =
+    'Tangga nada dan angin otomatis menyesuaikan fase waktu (Fajar/Siang/Senja/Malam) serta lapis dunia.';
+
+  audioPanel.append(
+    audioTitle,
+    audioStatusText,
+    audioToggleBtn,
+    audioPresetRow,
+    musicVol.wrap,
+    ambVol.wrap,
+    sfxVol.wrap,
+    audioNote,
+  );
+
+  // Panel 3: Sky & Real-Time Clock Control
   const skyPanel = document.createElement('section');
   skyPanel.id = 'panel-sky';
   skyPanel.className = 'hud-glass hud-panel';
@@ -202,7 +485,7 @@ export function createCakralokaHud(
 
   skyPanel.append(skyTitle, skyMeta, phaseRow, sliderWrap, lunarDetail);
 
-  // Panel 2: Adaptive Quality Control
+  // Panel 4: Adaptive Quality Control
   const qualityPanel = document.createElement('section');
   qualityPanel.id = 'panel-quality';
   qualityPanel.className = 'hud-glass hud-panel';
@@ -237,49 +520,10 @@ export function createCakralokaHud(
     'Mode Otomatis menyesuaikan resolusi, bayangan, outline anime, dan kepadatan awan secara dinamis.';
 
   qualityPanel.append(qualityTitle, qualityReadout, qualityRow, qualityNote);
-
-  // Panel 3: 3-Layer Cosmology Preview
-  const cosmologyPanel = document.createElement('section');
-  cosmologyPanel.id = 'panel-cosmology';
-  cosmologyPanel.className = 'hud-glass hud-panel hud-panel--wide';
-  cosmologyPanel.hidden = true;
-  cosmologyPanel.setAttribute('aria-label', 'Kosmologi 3 Lapis Dunia Cakraloka');
-
-  const cosmoTitle = document.createElement('h2');
-  cosmoTitle.className = 'hud-panel-title';
-  cosmoTitle.textContent = 'Kosmologi 3 Lapis Dunia';
-
-  const cosmoList = document.createElement('ul');
-  cosmoList.className = 'hud-cosmo-list';
-
-  for (const tier of WORLD_COSMOLOGY) {
-    const li = document.createElement('li');
-    li.className = 'hud-cosmo-item';
-
-    const b = document.createElement('span');
-    b.className = 'hud-cosmo-badge';
-    b.textContent = tier.badge;
-
-    const h = document.createElement('strong');
-    h.textContent = tier.title;
-
-    const p = document.createElement('p');
-    p.textContent = tier.summary;
-
-    li.append(b, h, p);
-    cosmoList.append(li);
-  }
-
-  const cosmoNote = document.createElement('p');
-  cosmoNote.className = 'hud-panel-footnote';
-  cosmoNote.textContent =
-    'Peta Hierarki interaktif & transisi Portal Hybrid hadir di Fase 2 (Dermaga Portal Barat).';
-
-  cosmologyPanel.append(cosmoTitle, cosmoList, cosmoNote);
-  panelStack.append(skyPanel, qualityPanel, cosmologyPanel);
+  panelStack.append(mapPanel, audioPanel, skyPanel, qualityPanel);
 
   // -------------------------------------------------------------------------
-  // Bottom Dock: Compact Island Info Card + 1-Tap Orbit Navigation Bar
+  // Bottom Area: Contextual Island/Realm Info Card + Dynamic Layer Dock
   // -------------------------------------------------------------------------
   const bottomArea = document.createElement('div');
   bottomArea.className = 'hud-bottom';
@@ -303,7 +547,7 @@ export function createCakralokaHud(
   cardClose.type = 'button';
   cardClose.className = 'hud-close-btn';
   cardClose.textContent = '×';
-  cardClose.setAttribute('aria-label', 'Tutup kartu info pulau');
+  cardClose.setAttribute('aria-label', 'Tutup kartu info');
   cardClose.addEventListener('click', () => {
     islandCard.hidden = true;
   });
@@ -313,50 +557,322 @@ export function createCakralokaHud(
   const cardDesc = document.createElement('p');
   cardDesc.className = 'hud-card-desc';
 
-  islandCard.append(cardHead, cardDesc);
+  const cardActions = document.createElement('div');
+  cardActions.className = 'hud-card-actions';
+  cardActions.hidden = true;
+
+  islandCard.append(cardHead, cardDesc, cardActions);
 
   const dock = document.createElement('nav');
   dock.className = 'hud-glass hud-dock';
-  dock.setAttribute('aria-label', 'Navigasi Pulau Orbit Cakra');
-
-  const navButtons = new Map<ActiveFocus, HTMLButtonElement>();
-
-  const overviewBtn = document.createElement('button');
-  overviewBtn.type = 'button';
-  overviewBtn.className = 'hud-dock-btn';
-  overviewBtn.textContent = 'Panorama';
-  overviewBtn.addEventListener('click', () => {
-    callbacks.onFocusChange('overview');
-  });
-  navButtons.set('overview', overviewBtn);
-  dock.append(overviewBtn);
-
-  for (const island of ORBIT_ISLANDS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'hud-dock-btn';
-    btn.textContent = island.shortLabel;
-    btn.addEventListener('click', () => {
-      callbacks.onFocusChange(island.id);
-    });
-    navButtons.set(island.id, btn);
-    dock.append(btn);
-  }
+  dock.setAttribute('aria-label', 'Navigasi Dunia Cakraloka');
 
   const hint = document.createElement('p');
   hint.className = 'hud-hint';
-  hint.textContent = 'Geser untuk orbit 360° • Cubit/gulir untuk zoom • Klik pulau untuk mendekat';
+  hint.textContent =
+    'Geser untuk orbit 360° • Klik pulau atau gerbang portal untuk berinteraksi';
 
   bottomArea.append(islandCard, dock, hint);
-  mount.replaceChildren(topBar, panelStack, bottomArea, restoreBtn);
+  mount.replaceChildren(warpOverlay, topBar, panelStack, bottomArea, restoreBtn);
+
+  // -------------------------------------------------------------------------
+  // Helpers: Breadcrumbs, Dynamic Layer Dock, and Interactive 3-Layer Map
+  // -------------------------------------------------------------------------
+  const renderBreadcrumbs = (): void => {
+    breadcrumbWrap.replaceChildren();
+
+    const rootBtn = document.createElement('button');
+    rootBtn.type = 'button';
+    rootBtn.className = 'hud-crumb hud-brand-name';
+    rootBtn.textContent = 'Cakraloka';
+    rootBtn.disabled = currentLocation.layer === 'main-world';
+    rootBtn.addEventListener('click', () => callbacks.onReturnMainWorld());
+    breadcrumbWrap.append(rootBtn);
+
+    if (currentLocation.branchId && currentLocation.branchTitle) {
+      const sep1 = document.createElement('span');
+      sep1.className = 'hud-crumb-sep';
+      sep1.textContent = '›';
+      const branchBtn = document.createElement('button');
+      branchBtn.type = 'button';
+      branchBtn.className = 'hud-crumb';
+      branchBtn.textContent = currentLocation.branchTitle;
+      branchBtn.disabled = currentLocation.layer === 'branch-world';
+      branchBtn.addEventListener('click', () => {
+        if (currentLocation.branchId) {
+          callbacks.onEnterBranchWorld(currentLocation.branchId);
+        }
+      });
+      breadcrumbWrap.append(sep1, branchBtn);
+    }
+
+    if (currentLocation.riftTitle) {
+      const sep2 = document.createElement('span');
+      sep2.className = 'hud-crumb-sep';
+      sep2.textContent = '›';
+      const riftLabel = document.createElement('span');
+      riftLabel.className = 'hud-crumb hud-crumb--leaf';
+      riftLabel.textContent = currentLocation.riftTitle;
+      breadcrumbWrap.append(sep2, riftLabel);
+    }
+  };
+
+  const navButtons = new Map<ActiveFocus, HTMLButtonElement>();
+
+  const renderDock = (): void => {
+    dock.replaceChildren();
+    navButtons.clear();
+
+    if (currentLocation.layer === 'main-world') {
+      const overviewBtn = document.createElement('button');
+      overviewBtn.type = 'button';
+      overviewBtn.className = 'hud-dock-btn';
+      overviewBtn.textContent = 'Panorama';
+      overviewBtn.addEventListener('click', () => callbacks.onFocusChange('overview'));
+      navButtons.set('overview', overviewBtn);
+      dock.append(overviewBtn);
+
+      for (const island of ORBIT_ISLANDS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hud-dock-btn';
+        btn.textContent = island.shortLabel;
+        btn.addEventListener('click', () => callbacks.onFocusChange(island.id));
+        navButtons.set(island.id, btn);
+        dock.append(btn);
+      }
+      hint.textContent =
+        'Geser untuk orbit 360° • Klik pulau atau gerbang portal di Dermaga Barat';
+      return;
+    }
+
+    if (currentLocation.layer === 'branch-world') {
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'hud-dock-btn';
+      backBtn.textContent = '← Cakraloka';
+      backBtn.addEventListener('click', () => callbacks.onReturnMainWorld());
+
+      const panBtn = document.createElement('button');
+      panBtn.type = 'button';
+      panBtn.className = 'hud-dock-btn';
+      panBtn.dataset.active = 'true';
+      panBtn.textContent = 'Lembah';
+      panBtn.addEventListener('click', () => callbacks.onRealmCameraFocus('overview'));
+
+      const riftCamBtn = document.createElement('button');
+      riftCamBtn.type = 'button';
+      riftCamBtn.className = 'hud-dock-btn';
+      riftCamBtn.textContent = 'Lihat Retakan';
+      riftCamBtn.addEventListener('click', () => callbacks.onRealmCameraFocus('rift'));
+
+      const enterRiftBtn = document.createElement('button');
+      enterRiftBtn.type = 'button';
+      enterRiftBtn.className = 'hud-dock-btn hud-dock-btn--portal';
+      enterRiftBtn.textContent = 'Masuk Retakan ✦';
+      enterRiftBtn.addEventListener('click', () => {
+        const branch = currentBranches.find((b) => b.id === currentLocation.branchId);
+        const firstInternal = branch?.rifts.find((r) => r.targetKind === 'internal-scene');
+        callbacks.onEnterRiftRealm(firstInternal?.id ?? 'ruang-bintang-mini');
+      });
+
+      dock.append(backBtn, panBtn, riftCamBtn, enterRiftBtn);
+      hint.textContent =
+        'Klik Retakan Portal ungu di ujung dermaga untuk menembus Dunia Mini (Lapis 3)';
+      return;
+    }
+
+    // Layer 3: Rift Pocket Realm dock
+    const backBranchBtn = document.createElement('button');
+    backBranchBtn.type = 'button';
+    backBranchBtn.className = 'hud-dock-btn';
+    backBranchBtn.textContent = `← ${currentLocation.branchTitle ?? 'Dunia Cabang'}`;
+    backBranchBtn.addEventListener('click', () => {
+      callbacks.onEnterBranchWorld(currentLocation.branchId ?? 'lembah-lentera');
+    });
+
+    const backMainBtn = document.createElement('button');
+    backMainBtn.type = 'button';
+    backMainBtn.className = 'hud-dock-btn';
+    backMainBtn.textContent = '⌂ Cakraloka';
+    backMainBtn.addEventListener('click', () => callbacks.onReturnMainWorld());
+
+    const panRiftBtn = document.createElement('button');
+    panRiftBtn.type = 'button';
+    panRiftBtn.className = 'hud-dock-btn';
+    panRiftBtn.dataset.active = 'true';
+    panRiftBtn.textContent = 'Ruang Bintang';
+    panRiftBtn.addEventListener('click', () => callbacks.onRealmCameraFocus('overview'));
+
+    const deskCamBtn = document.createElement('button');
+    deskCamBtn.type = 'button';
+    deskCamBtn.className = 'hud-dock-btn';
+    deskCamBtn.textContent = 'Meja Kristal';
+    deskCamBtn.addEventListener('click', () => callbacks.onRealmCameraFocus('desk'));
+
+    dock.append(backBranchBtn, backMainBtn, panRiftBtn, deskCamBtn);
+    hint.textContent =
+      'Lapis 3 — Ruang Mikro • Klik retakan emas di belakang platform untuk kembali';
+  };
+
+  const renderMapTree = (): void => {
+    mapTreeContainer.replaceChildren();
+
+    // Update parent dropdown options in Add Form
+    formParentSelect.replaceChildren();
+    for (const branch of currentBranches) {
+      const opt = document.createElement('option');
+      opt.value = branch.id;
+      opt.textContent = `Di dalam: ${branch.title}`;
+      formParentSelect.append(opt);
+    }
+
+    // Tier 1: Main World (Cakraloka)
+    const rootNode = document.createElement('div');
+    rootNode.className = 'hud-tree-node hud-tree-node--root';
+    const rootLeft = document.createElement('div');
+    const rootBadge = document.createElement('span');
+    rootBadge.className = 'hud-cosmo-badge';
+    rootBadge.textContent = 'Lapis 1 · Utama';
+    const rootTitle = document.createElement('strong');
+    rootTitle.textContent = 'Cakraloka (Orbit Cakra)';
+    rootLeft.append(rootBadge, document.createElement('br'), rootTitle);
+
+    const rootAction = document.createElement('button');
+    rootAction.type = 'button';
+    rootAction.className = 'hud-chip';
+    if (currentLocation.layer === 'main-world') {
+      rootAction.textContent = 'Di sini';
+      rootAction.dataset.active = 'true';
+      rootAction.disabled = true;
+    } else {
+      rootAction.textContent = 'Kembali';
+      rootAction.addEventListener('click', () => {
+        openPanel = null;
+        syncPanels();
+        callbacks.onReturnMainWorld();
+      });
+    }
+    rootNode.append(rootLeft, rootAction);
+    mapTreeContainer.append(rootNode);
+
+    // Tier 2: Branch Worlds + Nested Tier 3 Rifts
+    const branchList = document.createElement('div');
+    branchList.className = 'hud-tree-branches';
+
+    for (const branch of currentBranches) {
+      const branchWrap = document.createElement('div');
+      branchWrap.className = 'hud-tree-branch-group';
+
+      const bRow = document.createElement('div');
+      bRow.className = 'hud-tree-node';
+
+      const bLeft = document.createElement('div');
+      const bBadge = document.createElement('span');
+      bBadge.className = 'hud-cosmo-badge';
+      bBadge.textContent =
+        branch.targetKind === 'internal-scene'
+          ? 'Lapis 2 · 3D Internal'
+          : 'Lapis 2 · Eksternal';
+      const bTitle = document.createElement('strong');
+      bTitle.textContent = branch.title;
+      bLeft.append(bBadge, document.createElement('br'), bTitle);
+
+      const isHere =
+        currentLocation.layer === 'branch-world' &&
+        currentLocation.branchId === branch.id;
+
+      if (branch.targetKind === 'external-url') {
+        const link = document.createElement('a');
+        link.className = 'hud-chip hud-chip--link';
+        link.href = branch.targetRef;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Buka ↗';
+        bRow.append(bLeft, link);
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hud-chip';
+        btn.textContent = isHere ? 'Di sini' : 'Masuk';
+        btn.dataset.active = String(isHere);
+        btn.disabled = isHere;
+        btn.addEventListener('click', () => {
+          openPanel = null;
+          syncPanels();
+          callbacks.onEnterBranchWorld(branch.id);
+        });
+        bRow.append(bLeft, btn);
+      }
+
+      branchWrap.append(bRow);
+
+      // Tier 3: Dimensional Rifts nested inside this Branch World
+      if (branch.rifts.length > 0) {
+        const riftList = document.createElement('div');
+        riftList.className = 'hud-tree-rifts';
+
+        for (const rift of branch.rifts) {
+          const rRow = document.createElement('div');
+          rRow.className = 'hud-tree-node hud-tree-node--rift';
+
+          const rLeft = document.createElement('div');
+          const rBadge = document.createElement('span');
+          rBadge.className = 'hud-cosmo-badge hud-cosmo-badge--rift';
+          rBadge.textContent =
+            rift.targetKind === 'internal-scene'
+              ? 'Lapis 3 · Retakan 3D'
+              : 'Lapis 3 · Retakan Web';
+          const rTitle = document.createElement('strong');
+          rTitle.textContent = rift.title;
+          rLeft.append(rBadge, document.createElement('br'), rTitle);
+
+          const isHereRift =
+            currentLocation.layer === 'rift-realm' &&
+            currentLocation.riftId === rift.id;
+
+          if (rift.targetKind === 'external-url') {
+            const link = document.createElement('a');
+            link.className = 'hud-chip hud-chip--link';
+            link.href = rift.targetRef;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Buka ↗';
+            rRow.append(rLeft, link);
+          } else {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'hud-chip';
+            btn.textContent = isHereRift ? 'Di sini' : 'Tembus';
+            btn.dataset.active = String(isHereRift);
+            btn.disabled = isHereRift;
+            btn.addEventListener('click', () => {
+              openPanel = null;
+              syncPanels();
+              callbacks.onEnterRiftRealm(rift.id);
+            });
+            rRow.append(rLeft, btn);
+          }
+
+          riftList.append(rRow);
+        }
+        branchWrap.append(riftList);
+      }
+
+      branchList.append(branchWrap);
+    }
+
+    mapTreeContainer.append(branchList);
+  };
 
   // -------------------------------------------------------------------------
   // Panel Toggle & Clean Mode Mechanics
   // -------------------------------------------------------------------------
   const panelMap: Record<PanelId, { panel: HTMLElement; btn: HTMLButtonElement }> = {
+    map: { panel: mapPanel, btn: mapBtn },
+    audio: { panel: audioPanel, btn: audioBtn },
     sky: { panel: skyPanel, btn: skyBtn },
     quality: { panel: qualityPanel, btn: qualityBtn },
-    cosmology: { panel: cosmologyPanel, btn: cosmologyBtn },
   };
 
   const syncPanels = (): void => {
@@ -375,9 +891,10 @@ export function createCakralokaHud(
     syncPanels();
   };
 
+  mapBtn.addEventListener('click', () => togglePanel('map'));
+  audioBtn.addEventListener('click', () => togglePanel('audio'));
   skyBtn.addEventListener('click', () => togglePanel('sky'));
   qualityBtn.addEventListener('click', () => togglePanel('quality'));
-  cosmologyBtn.addEventListener('click', () => togglePanel('cosmology'));
 
   const setCleanMode = (next: boolean): void => {
     cleanMode = next;
@@ -395,7 +912,11 @@ export function createCakralokaHud(
   restoreBtn.addEventListener('click', () => setCleanMode(false));
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement ||
+      event.target instanceof HTMLSelectElement
+    ) {
       return;
     }
     if (event.key === 'Escape') {
@@ -409,13 +930,15 @@ export function createCakralokaHud(
       }
       return;
     }
-    if (event.key === '0' || event.key.toLowerCase() === 'r') {
-      callbacks.onFocusChange('overview');
-    } else if (event.key >= '1' && event.key <= '5') {
-      const idx = Number.parseInt(event.key, 10) - 1;
-      const target = ORBIT_ISLANDS[idx];
-      if (target) {
-        callbacks.onFocusChange(target.id);
+    if (currentLocation.layer === 'main-world') {
+      if (event.key === '0' || event.key.toLowerCase() === 'r') {
+        callbacks.onFocusChange('overview');
+      } else if (event.key >= '1' && event.key <= '5') {
+        const idx = Number.parseInt(event.key, 10) - 1;
+        const target = ORBIT_ISLANDS[idx];
+        if (target) {
+          callbacks.onFocusChange(target.id);
+        }
       }
     }
   };
@@ -430,7 +953,10 @@ export function createCakralokaHud(
       btn.setAttribute('aria-current', isCurrent ? 'location' : 'false');
     }
 
-    if (target === 'overview' || !showCard) {
+    cardActions.replaceChildren();
+    cardActions.hidden = true;
+
+    if (currentLocation.layer !== 'main-world' || target === 'overview' || !showCard) {
       islandCard.hidden = true;
       return;
     }
@@ -444,15 +970,97 @@ export function createCakralokaHud(
     cardBadge.textContent = `${island.directionLabel} • ${island.access}`;
     cardTitle.textContent = island.name;
     cardDesc.textContent = island.summary;
+
+    // Direct actionable portal CTAs on Dermaga Portal & Inti Cakra
+    if (target === 'dermaga-portal') {
+      const enterLembah = document.createElement('button');
+      enterLembah.type = 'button';
+      enterLembah.className = 'hud-chip hud-chip--primary';
+      enterLembah.textContent = 'Masuk Lembah Lentera ✦';
+      enterLembah.addEventListener('click', () =>
+        callbacks.onEnterBranchWorld('lembah-lentera'),
+      );
+
+      const openMap = document.createElement('button');
+      openMap.type = 'button';
+      openMap.className = 'hud-chip';
+      openMap.textContent = 'Buka Peta 3 Lapis';
+      openMap.addEventListener('click', () => {
+        openPanel = 'map';
+        syncPanels();
+      });
+
+      cardActions.append(enterLembah, openMap);
+      cardActions.hidden = false;
+    } else if (target === 'inti-cakra') {
+      const openMap = document.createElement('button');
+      openMap.type = 'button';
+      openMap.className = 'hud-chip';
+      openMap.textContent = 'Peta Hierarki 3 Lapis';
+      openMap.addEventListener('click', () => {
+        openPanel = 'map';
+        syncPanels();
+      });
+      cardActions.append(openMap);
+      cardActions.hidden = false;
+    }
+
     islandCard.hidden = false;
   };
 
-  // Initialize default selection
+  renderBreadcrumbs();
+  renderDock();
   setActiveFocus('overview', false);
 
   return {
     setActiveFocus,
+    setWorldLocation(location) {
+      currentLocation = location;
+      skyBtn.hidden = location.layer !== 'main-world';
+      if (location.layer !== 'main-world' && openPanel === 'sky') {
+        openPanel = null;
+        syncPanels();
+      }
+      renderBreadcrumbs();
+      renderDock();
+      renderMapTree();
+
+      if (location.layer === 'branch-world') {
+        mount.dataset.skyTone = 'dark';
+        clockEl.textContent = 'Lapis 2 · Dunia Cabang';
+        moonEl.hidden = true;
+        cardBadge.textContent = 'Lapis 2 • Dunia Cabang Internal';
+        cardTitle.textContent = location.branchTitle ?? 'Dunia Cabang';
+        cardDesc.textContent =
+          'Jelajahi dermaga lentera dan klik Retakan Portal ungu di ujung dermaga untuk menembus Ruang Mikro (Lapis 3).';
+        cardActions.replaceChildren();
+        cardActions.hidden = true;
+        islandCard.hidden = false;
+      } else if (location.layer === 'rift-realm') {
+        mount.dataset.skyTone = 'dark';
+        clockEl.textContent = 'Lapis 3 · Retakan Portal';
+        moonEl.hidden = true;
+        cardBadge.textContent = 'Lapis 3 • Dunia Mini / Ruang Mikro';
+        cardTitle.textContent = location.riftTitle ?? 'Ruang Bintang Mini';
+        cardDesc.textContent =
+          'Ruang tenang pribadi di balik Retakan Portal — klik retakan emas di belakang meja atau breadcrumb atas untuk kembali.';
+        cardActions.replaceChildren();
+        cardActions.hidden = true;
+        islandCard.hidden = false;
+      } else {
+        moonEl.hidden = false;
+        setActiveFocus('overview', false);
+      }
+    },
+    updateBranches(branches) {
+      currentBranches = branches;
+      renderMapTree();
+    },
     updateAtmosphere(atmosphere, timeMode) {
+      if (currentLocation.layer !== 'main-world') {
+        mount.dataset.skyTone = 'dark';
+        return;
+      }
       const modeSuffix = timeMode === 'realtime' ? '' : ' (Manual)';
       clockEl.textContent = `${atmosphere.clockText} · ${atmosphere.phaseLabel}${modeSuffix}`;
       moonEl.textContent = `${atmosphere.lunar.glyph} ${atmosphere.lunar.label}`;
@@ -479,11 +1087,43 @@ export function createCakralokaHud(
       lunarDetail.textContent = `Fase Bulan Nyata: ${atmosphere.lunar.glyph} ${atmosphere.lunar.label} (${illumPct}% terang · hari ke-${atmosphere.lunar.ageDays.toFixed(1)})`;
     },
     updateQuality(config, preset, fps) {
-      const autoLabel = preset === 'auto' ? `Otomatis → ${config.label}` : config.label;
+      const autoLabel =
+        preset === 'auto' ? `Otomatis → ${config.label}` : config.label;
       qualityReadout.textContent = `Aktif: ${autoLabel} · ${fps} FPS`;
       for (const [id, chip] of qualityChips) {
         chip.dataset.active = String(id === preset);
       }
+    },
+    updateAudio(state) {
+      audioBtn.textContent = state.enabled ? 'Audio ●' : 'Audio';
+      audioToggleBtn.textContent = state.enabled
+        ? 'Matikan Audio Sementara'
+        : 'Aktifkan Suara Alam & Musik';
+      audioToggleBtn.dataset.active = String(state.enabled);
+
+      audioStatusText.textContent = state.enabled
+        ? `Aktif · Preset ${state.preset === 'fokus' ? 'Fokus Belajar' : 'Santai'}`
+        : 'Nonaktif · klik tombol di bawah untuk mulai';
+
+      for (const [id, chip] of audioPresetChips) {
+        chip.dataset.active = String(
+          id === 'hening' ? !state.enabled : state.enabled && state.preset === id,
+        );
+      }
+
+      musicVol.input.value = String(state.musicVolume);
+      musicVol.valEl.textContent = `${Math.round(state.musicVolume * 100)}%`;
+      ambVol.input.value = String(state.ambienceVolume);
+      ambVol.valEl.textContent = `${Math.round(state.ambienceVolume * 100)}%`;
+      sfxVol.input.value = String(state.sfxVolume);
+      sfxVol.valEl.textContent = `${Math.round(state.sfxVolume * 100)}%`;
+    },
+    openMapPanel() {
+      if (cleanMode) {
+        setCleanMode(false);
+      }
+      openPanel = 'map';
+      syncPanels();
     },
     closePanels() {
       if (openPanel !== null) {
@@ -491,8 +1131,26 @@ export function createCakralokaHud(
         syncPanels();
       }
     },
+    triggerWarpFlash(tone, reduceMotion) {
+      if (reduceMotion) return;
+      if (warpTimeout !== null) {
+        window.clearTimeout(warpTimeout);
+      }
+      warpOverlay.dataset.tone = tone;
+      warpOverlay.classList.remove('is-warping');
+      // Restart CSS transition cleanly
+      void warpOverlay.offsetWidth;
+      warpOverlay.classList.add('is-warping');
+      warpTimeout = window.setTimeout(() => {
+        warpOverlay.classList.remove('is-warping');
+        warpTimeout = null;
+      }, 620);
+    },
     dispose() {
       window.removeEventListener('keydown', onKeyDown);
+      if (warpTimeout !== null) {
+        window.clearTimeout(warpTimeout);
+      }
     },
   };
 }
