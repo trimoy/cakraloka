@@ -23,11 +23,13 @@ import {
 } from '@/character';
 import {
   ORBIT_ISLANDS,
+  PULAU_UTAMA_SPOTS,
   type BranchWorldNode,
   type NewBranchInput,
   type NewRiftInput,
   type OrbitIslandId,
   type PortalTargetKind,
+  type PulauUtamaSpotId,
   type WorldLayer,
 } from '@/world';
 
@@ -66,10 +68,15 @@ export interface HudCallbacks {
   onResetAvatarStyle: () => void;
   onToggleFollowCam: () => void;
   onOpenWorkspace: (tab?: WorkspaceTabId) => void;
+  onGoToSpot: (id: PulauUtamaSpotId) => void;
+  onToggleDoors: () => void;
+  onRingBell: () => void;
 }
 
 export interface CakralokaHud {
   setActiveFocus: (target: ActiveFocus, showCard?: boolean) => void;
+  setActiveSpot: (id: PulauUtamaSpotId | null) => void;
+  setDoorsOpen: (open: boolean) => void;
   setWorldLocation: (location: ActiveWorldLocation) => void;
   updateBranches: (branches: readonly BranchWorldNode[]) => void;
   updateAtmosphere: (atmosphere: AtmosphereState, timeMode: TimeMode) => void;
@@ -551,7 +558,7 @@ export function createCakralokaHud(
   const mirrorHint = document.createElement('p');
   mirrorHint.className = 'hud-panel-footnote';
   mirrorHint.textContent =
-    'Gunakan WASD / tombol panah (PC) atau klik pulau di dock bawah agar karakter berjalan melintasi Jembatan Cahaya.';
+    'Gunakan WASD / tombol panah (PC) atau pilih ruangan di dock bawah untuk menjelajahi Pulau Utama.';
 
   mirrorPanel.append(
     mirrorHead,
@@ -829,12 +836,39 @@ export function createCakralokaHud(
   dock.className = 'hud-glass hud-dock';
   dock.setAttribute('aria-label', 'Navigasi Dunia Cakraloka');
 
+  // Pulau Utama room navigator (fast-travel between rooms / levels + house tools)
+  const roomsDock = document.createElement('nav');
+  roomsDock.className = 'hud-glass hud-dock hud-dock--rooms';
+  roomsDock.setAttribute('aria-label', 'Ruangan Pulau Utama');
+  const spotButtons = new Map<PulauUtamaSpotId, HTMLButtonElement>();
+  for (const spot of PULAU_UTAMA_SPOTS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hud-dock-btn hud-dock-btn--room';
+    btn.textContent = spot.label;
+    btn.title = spot.floorLabel;
+    btn.addEventListener('click', () => callbacks.onGoToSpot(spot.id));
+    spotButtons.set(spot.id, btn);
+    roomsDock.append(btn);
+  }
+  const doorsBtn = document.createElement('button');
+  doorsBtn.type = 'button';
+  doorsBtn.className = 'hud-dock-btn hud-dock-btn--tool';
+  doorsBtn.textContent = 'Pintu Kaca';
+  doorsBtn.addEventListener('click', () => callbacks.onToggleDoors());
+  const bellBtn = document.createElement('button');
+  bellBtn.type = 'button';
+  bellBtn.className = 'hud-dock-btn hud-dock-btn--tool';
+  bellBtn.textContent = 'Lonceng';
+  bellBtn.addEventListener('click', () => callbacks.onRingBell());
+  roomsDock.append(doorsBtn, bellBtn);
+
   const hint = document.createElement('p');
   hint.className = 'hud-hint';
   hint.textContent =
     'Geser untuk orbit • WASD untuk berjalan • Klik pulau, Cermin, atau Portal';
 
-  bottomArea.append(islandCard, dock, hint);
+  bottomArea.append(islandCard, roomsDock, dock, hint);
   mount.replaceChildren(warpOverlay, topBar, panelStack, bottomArea, restoreBtn);
 
   // -------------------------------------------------------------------------
@@ -884,6 +918,7 @@ export function createCakralokaHud(
   const renderDock = (): void => {
     dock.replaceChildren();
     navButtons.clear();
+    roomsDock.hidden = currentLocation.layer !== 'main-world';
 
     if (currentLocation.layer === 'main-world') {
       const overviewBtn = document.createElement('button');
@@ -894,17 +929,18 @@ export function createCakralokaHud(
       navButtons.set('overview', overviewBtn);
       dock.append(overviewBtn);
 
-      for (const island of ORBIT_ISLANDS) {
+      const coreIsland = ORBIT_ISLANDS.find((item) => item.id === 'inti-cakra');
+      if (coreIsland) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'hud-dock-btn';
-        btn.textContent = island.shortLabel;
-        btn.addEventListener('click', () => callbacks.onFocusChange(island.id));
-        navButtons.set(island.id, btn);
+        btn.textContent = coreIsland.shortLabel;
+        btn.addEventListener('click', () => callbacks.onFocusChange(coreIsland.id));
+        navButtons.set(coreIsland.id, btn);
         dock.append(btn);
       }
       hint.textContent =
-        'Geser untuk orbit • WASD untuk jalan • Klik pulau, Cermin, atau Gerbang Portal';
+        'Geser orbit • WASD jalan • 1–9 pindah ruangan • Klik pintu, lonceng, teleskop, cermin, atau PC';
       return;
     }
 
@@ -1192,11 +1228,11 @@ export function createCakralokaHud(
     if (currentLocation.layer === 'main-world') {
       if (event.key === '0' || event.key.toLowerCase() === 'r') {
         callbacks.onFocusChange('overview');
-      } else if (event.key >= '1' && event.key <= '5') {
+      } else if (event.key >= '1' && event.key <= '9') {
         const idx = Number.parseInt(event.key, 10) - 1;
-        const target = ORBIT_ISLANDS[idx];
-        if (target) {
-          callbacks.onFocusChange(target.id);
+        const spot = PULAU_UTAMA_SPOTS[idx];
+        if (spot) {
+          callbacks.onGoToSpot(spot.id);
         }
       }
     }
@@ -1332,6 +1368,18 @@ export function createCakralokaHud(
 
   return {
     setActiveFocus,
+    setActiveSpot(id) {
+      for (const [spotId, btn] of spotButtons) {
+        const isCurrent = spotId === id;
+        btn.dataset.active = String(isCurrent);
+        btn.setAttribute('aria-current', isCurrent ? 'location' : 'false');
+      }
+    },
+    setDoorsOpen(open) {
+      doorsBtn.dataset.active = String(open);
+      doorsBtn.textContent = open ? 'Tutup Pintu' : 'Pintu Kaca';
+      doorsBtn.setAttribute('aria-pressed', String(open));
+    },
     setWorldLocation(location) {
       currentLocation = location;
       skyBtn.hidden = location.layer !== 'main-world';

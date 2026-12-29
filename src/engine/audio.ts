@@ -271,6 +271,17 @@ export class AdaptiveAudioEngine {
     this.playTone(523.25, this.ctx.currentTime, 0.14, 0.12, 'sine', this.sfxGain);
   }
 
+  playSanctuaryBell(gentle = false): void {
+    if (!this.enabled || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const gainScale = gentle ? 0.55 : 1.0;
+    // Layered bronze sanctuary bell harmonics (C5 fundamental + fifth + octave shimmer)
+    this.playTone(261.63, now, 3.1, 0.24 * gainScale, 'sine', this.sfxGain);
+    this.playTone(523.25, now, 2.6, 0.18 * gainScale, 'triangle', this.sfxGain);
+    this.playTone(783.99, now + 0.015, 1.9, 0.09 * gainScale, 'sine', this.sfxGain);
+    this.playTone(1046.5, now + 0.03, 1.4, 0.05 * gainScale, 'sine', this.sfxGain);
+  }
+
   private syncGains(): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

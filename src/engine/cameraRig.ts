@@ -19,6 +19,12 @@ export class CameraRig {
   private readonly toTarget = new THREE.Vector3();
   private readonly prevFollowPos = new THREE.Vector3();
   private followInitialized = false;
+  private collisionBoxes: THREE.Box3[] = [];
+  private collisionApplied = false;
+  private readonly realCamPos = new THREE.Vector3();
+  private readonly collisionRay = new THREE.Ray();
+  private readonly collisionDir = new THREE.Vector3();
+  private readonly collisionHit = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement, initialPreset: CameraPreset) {
     const aspect =
@@ -41,8 +47,8 @@ export class CameraRig {
     this.controls.enablePan = false;
     this.controls.rotateSpeed = 0.72;
     this.controls.zoomSpeed = 0.85;
-    this.controls.minDistance = 3.6;
-    this.controls.maxDistance = 86;
+    this.controls.minDistance = 2.4;
+    this.controls.maxDistance = 120;
     this.controls.minPolarAngle = 0.24;
     this.controls.maxPolarAngle = Math.PI * 0.485;
     this.controls.update();
@@ -114,6 +120,53 @@ export class CameraRig {
 
   resetFollowAnchor(): void {
     this.followInitialized = false;
+  }
+
+  /** Wall boxes (world-space AABB) the camera must not pass through (house interiors). */
+  setCollisionBoxes(boxes: THREE.Box3[]): void {
+    this.collisionBoxes = boxes;
+  }
+
+  /**
+   * Pulls the camera in front of any wall between it and the orbit target for rendering.
+   * Must be paired with restoreCollision() right after render so OrbitControls keeps
+   * the user's real zoom distance.
+   */
+  applyCollision(): void {
+    this.collisionApplied = false;
+    if (this.collisionBoxes.length === 0 || this.animating) return;
+
+    const target = this.controls.target;
+    this.collisionDir.copy(this.camera.position).sub(target);
+    const fullDist = this.collisionDir.length();
+    if (fullDist < 0.6) return;
+    this.collisionDir.divideScalar(fullDist);
+    this.collisionRay.set(target, this.collisionDir);
+
+    let nearest = fullDist;
+    for (const box of this.collisionBoxes) {
+      if (box.containsPoint(target)) continue;
+      const hit = this.collisionRay.intersectBox(box, this.collisionHit);
+      if (hit) {
+        const d = hit.distanceTo(target);
+        if (d < nearest) nearest = d;
+      }
+    }
+
+    if (nearest < fullDist) {
+      this.realCamPos.copy(this.camera.position);
+      const safe = Math.max(0.7, nearest - 0.3);
+      this.camera.position.copy(target).addScaledVector(this.collisionDir, safe);
+      this.camera.updateMatrixWorld(true);
+      this.collisionApplied = true;
+    }
+  }
+
+  restoreCollision(): void {
+    if (!this.collisionApplied) return;
+    this.camera.position.copy(this.realCamPos);
+    this.camera.updateMatrixWorld(true);
+    this.collisionApplied = false;
   }
 
   resize(width: number, height: number): void {
